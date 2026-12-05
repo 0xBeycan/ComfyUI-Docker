@@ -3,7 +3,7 @@
 # a file manager and web terminals). Versions come from docker-bake.hcl; build with `docker buildx bake`.
 # Layers go from the heaviest and most stable (OS, Python, torch) to the most frequently changed.
 
-ARG UBUNTU_IMAGE
+ARG UBUNTU_IMAGE=ubuntu:24.04
 
 # ---------------------------------------------------------------------------------------------------
 FROM ${UBUNTU_IMAGE} AS base
