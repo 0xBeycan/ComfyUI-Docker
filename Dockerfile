@@ -157,7 +157,7 @@ COPY rootfs/ui/ /
 
 ENV COMFYUI_LISTEN=127.0.0.1 \
     COMFYUI_PORT=18188 \
-    COMFYUI_IMAGE_ARGS="--enable-manager --disable-xformers --preview-method auto" \
+    COMFYUI_IMAGE_ARGS="--enable-manager --disable-xformers" \
     COMFYUI_METRICS=1
 
 # ---------------------------------------------------------------------------------------------------

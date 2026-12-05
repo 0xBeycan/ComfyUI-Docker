@@ -102,7 +102,8 @@ ENV NODES_AUTO_UPDATE=0
 - **ComfyUI arguments**: `COMFYUI_IMAGE_ARGS` belongs to the image (API: `--front-end-root` on an empty
   directory, because ComfyUI exits without its frontend package otherwise, and `--disable-xformers`, so
   a node pack that installs xformers cannot silently replace the attention backend; UI adds
-  `--enable-manager` and `--preview-method auto`). `COMFYUI_ARGS` is yours. The image sets no memory,
+  `--enable-manager`). Sampling previews stay off, as in ComfyUI; turn them on with
+  `COMFYUI_ARGS=--preview-method <latent2rgb|taesd>`. `COMFYUI_ARGS` is yours. The image sets no memory,
   cache or attention flags: ComfyUI's defaults (dynamic VRAM, pinned memory, RAM pressure cache) are
   what Comfy-Org recommends, and two flags from the same group (for example two cache modes) stop
   ComfyUI from starting.
