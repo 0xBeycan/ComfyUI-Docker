@@ -8,8 +8,11 @@ contract child images rely on (paths, env, hooks, `node-install`); keep it in st
 - One `Dockerfile` with the targets `base`, `api`, `ui`, `api-test`, `ui-test`. Every version is pinned in
   `docker-bake.hcl`; a version bump is a change there only.
 - Images are linux/amd64 only. They are built by GitHub Actions (`.github/workflows/build.yml`), which
-  pushes to Docker Hub on a `v*` tag equal to `VERSION`. A local build on Apple Silicon runs under
-  emulation and is slow: build locally only with the owner's approval.
+  pushes to Docker Hub when a GitHub release is published; the release creates its tag. Release `vX.Y.Z`
+  (equal to `VERSION`) is a version; test images are a pre-release `vX.Y.Z-rc.N`. Publish with
+  `gh release create vX.Y.Z --target main` (add `--prerelease` for an rc); a bare tag push builds nothing.
+  A local build on Apple Silicon runs under emulation and is slow: build locally only with the owner's
+  approval.
 - Scripts in the image: bash (`rootfs/**/*.sh`, `rootfs/api/usr/local/bin/comfyui`) and Python 3.14
   stdlib only (`rootfs/api/usr/local/bin/node-install`).
 
