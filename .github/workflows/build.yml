@@ -73,5 +73,16 @@ jobs:
           source: .
           targets: release
           push: true
+      # A release (vX.Y.Z, not -rc.N) also puts this README on the Docker Hub repository page. The token
+      # needs Read, Write, Delete for that.
+      - name: Docker Hub description
+        if: startsWith(github.ref, 'refs/tags/v') && !contains(github.ref, '-rc')
+        uses: peter-evans/dockerhub-description@v5
+        with:
+          username: beycanai
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+          repository: beycanai/comfyui
+          short-description: "ComfyUI base images (API, UI) for RunPod and vast.ai: Python 3.14, torch on CUDA 13"
+          enable-url-completion: true
       - run: df -h /
         if: always()
