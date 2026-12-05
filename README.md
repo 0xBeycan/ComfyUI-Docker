@@ -58,19 +58,19 @@ image creates `/workspace` on the container disk.
 | 8188 | API | ComfyUI on 0.0.0.0, no auth. Do not expose it publicly: reach it over SSH (`ssh -L 8188:localhost:8188 ...`). |
 | 8188 | UI | ComfyUI, behind basic auth |
 | 8080 | UI | file manager, behind basic auth |
-| 8888 | UI | web terminals: `/` opens `/terminals/1`; `/terminals/2`, `/terminals/3`, ... open more. A terminal survives a closed tab. |
+| 8889 | UI | web terminals: `/` opens `/terminals/1`; `/terminals/2`, `/terminals/3`, ... open more. A terminal survives a closed tab. |
 
 The image declares no `EXPOSE`: vast.ai publishes every exposed port as plain HTTP. Ports belong in the
 template.
 
 ## Templates
 
-**RunPod**: image `beycanai/comfyui:<tag>`; ports `22/tcp` (API), plus `8188/http, 8080/http, 8888/http`
+**RunPod**: image `beycanai/comfyui:<tag>`; ports `22/tcp` (API), plus `8188/http, 8080/http, 8889/http`
 (UI); `UI_PASSWORD` from a RunPod secret; allowed CUDA versions 13.0 and newer.
 
 **vast.ai**: launch mode *Entrypoint* (args), so the image's own entrypoint, SSH and services run (the SSH
 and Jupyter launch modes replace the entrypoint); Docker options `-p 22:22` (API), plus
-`-p 8188:8188 -p 8080:8080 -p 8888:8888 -e OPEN_BUTTON_PORT=8188` (UI); search filters
+`-p 8188:8188 -p 8080:8080 -p 8889:8889 -e OPEN_BUTTON_PORT=8188` (UI); search filters
 `cuda_max_good>=13.0 gpu_arch=nvidia cpu_arch=amd64` and hosts with direct ports. vast.ai serves the
 mapped ports as plain HTTP.
 

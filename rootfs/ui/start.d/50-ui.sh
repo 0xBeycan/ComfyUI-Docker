@@ -3,7 +3,7 @@
 #   - PINNED_LATEST=1 moves the Manager to its latest release (node packs are handled by /start.sh)
 #   - starts FileBrowser (127.0.0.1:18080), Jupyter (127.0.0.1:18888) and Caddy, which puts basic auth
 #     (user UI_USER, default admin; password UI_PASSWORD) in front of ComfyUI :8188, files :8080 and
-#     terminals :8888. Without a UI_PASSWORD of 12+ characters nothing is exposed; SSH still works.
+#     terminals :8889. Without a UI_PASSWORD of 12+ characters nothing is exposed; SSH still works.
 set -uo pipefail
 shopt -s nullglob
 
@@ -25,7 +25,7 @@ nohup filebrowser -c /etc/filebrowser/config.yaml >>/var/log/filebrowser.log 2>&
 
 # RunPod's proxy hands Jupyter an internal Host, so its origin check needs the pod's public origin.
 origin=()
-[[ -n ${RUNPOD_POD_ID:-} ]] && origin=(--ServerApp.allow_origin="https://${RUNPOD_POD_ID}-8888.proxy.runpod.net")
+[[ -n ${RUNPOD_POD_ID:-} ]] && origin=(--ServerApp.allow_origin="https://${RUNPOD_POD_ID}-8889.proxy.runpod.net")
 nohup /opt/jupyter/bin/jupyter-notebook --no-browser --allow-root "${origin[@]}" \
     --ServerApp.ip=127.0.0.1 --ServerApp.port=18888 --ServerApp.allow_remote_access=True \
     --ServerApp.trust_xheaders=True --ServerApp.root_dir=/workspace \
@@ -37,4 +37,4 @@ UI_USER=${UI_USER:-admin} \
     UI_PASSWORD_HASH=$(printf '%s' "$password" | caddy hash-password --algorithm argon2id) \
     nohup caddy run --config /etc/caddy/Caddyfile --adapter caddyfile >>/var/log/caddy.log 2>&1 &
 
-log "ComfyUI :8188, files :8080, terminals :8888/terminals/1 (user ${UI_USER:-admin})"
+log "ComfyUI :8188, files :8080, terminals :8889 (user ${UI_USER:-admin})"

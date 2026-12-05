@@ -49,8 +49,9 @@
 	reverse_proxy 127.0.0.1:18080
 }
 
-# Jupyter Notebook: /terminals/1, /terminals/2, ...
-:8888 {
+# Web terminals (Jupyter Notebook): / opens /terminals/1. Not on 8888: RunPod's console treats 8888
+# as Jupyter Lab and its readiness check cannot pass the basic auth.
+:8889 {
 	import protected
 	reverse_proxy 127.0.0.1:18888
 }
