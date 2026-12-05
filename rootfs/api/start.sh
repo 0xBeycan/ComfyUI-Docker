@@ -44,9 +44,13 @@ setup_ssh() {
 
 # Caches live on the volume at runtime. They are not image ENV, so a child image's build does not
 # write them into /workspace inside its layers (a volume mounted there would hide them).
+# The torch.compile (Inductor) and Triton caches too; an app image that bakes its own warmed caches
+# sets these two in its Dockerfile (ENV) and they are kept.
 export UV_CACHE_DIR="${UV_CACHE_DIR:-/workspace/.cache/uv}" \
     PIP_CACHE_DIR="${PIP_CACHE_DIR:-/workspace/.cache/pip}" \
-    HF_HOME="${HF_HOME:-/workspace/.cache/huggingface}"
+    HF_HOME="${HF_HOME:-/workspace/.cache/huggingface}" \
+    TORCHINDUCTOR_CACHE_DIR="${TORCHINDUCTOR_CACHE_DIR:-/workspace/.cache/torchinductor}" \
+    TRITON_CACHE_DIR="${TRITON_CACHE_DIR:-/workspace/.cache/triton}"
 
 # Rented containers show every host core while their CPU quota is smaller; an OpenMP pool sized
 # to the host oversubscribes the quota. Use the quota (cgroup v2, then v1) unless the user set it.
@@ -67,7 +71,7 @@ set_omp_threads() {
 # pam_env reads /etc/environment for every SSH session. Only an allowlist goes there: no secrets
 # (tokens stay in PID 1's env, readable from /proc/1/environ by root).
 export_env() {
-    local allow='^(PATH|VIRTUAL_ENV|LANG|LC_ALL|TZ|PYTHONUNBUFFERED|HF_HOME|UV_[A-Z_]+|PIP_[A-Z_]+|NVIDIA_[A-Z_]+|CUDA_[A-Z_]+|LD_LIBRARY_PATH|COMFYUI_[A-Z_]+|OMP_NUM_THREADS|NODES_AUTO_UPDATE|PINNED_LATEST|RUNPOD_[A-Z0-9_]+|VAST_[A-Z0-9_]+|CONTAINER_ID|PUBLIC_IPADDR|GPU_COUNT)$'
+    local allow='^(PATH|VIRTUAL_ENV|LANG|LC_ALL|TZ|PYTHONUNBUFFERED|HF_HOME|TORCHINDUCTOR_[A-Z_]+|TRITON_[A-Z_]+|UV_[A-Z_]+|PIP_[A-Z_]+|NVIDIA_[A-Z_]+|CUDA_[A-Z_]+|LD_LIBRARY_PATH|COMFYUI_[A-Z_]+|OMP_NUM_THREADS|NODES_AUTO_UPDATE|PINNED_LATEST|RUNPOD_[A-Z0-9_]+|VAST_[A-Z0-9_]+|CONTAINER_ID|PUBLIC_IPADDR|GPU_COUNT)$'
     local name value
     : >/etc/environment
     while IFS='=' read -r -d '' name value; do

@@ -48,7 +48,7 @@ image creates `/workspace` on the container disk.
 | `COMFYUI_ARGS` | empty | Extra ComfyUI arguments, space separated. vast.ai drops env values that contain `;`. |
 | `UI_PASSWORD` | none | UI image: the password, 12 or more characters. Without it ComfyUI, files and terminals are not exposed. |
 | `UI_USER` | `admin` | UI image: the user name. |
-| `UV_CACHE_DIR`, `PIP_CACHE_DIR`, `HF_HOME` | `/workspace/.cache/...` | Set by `/start.sh` at runtime only, so a child image's build never writes caches into `/workspace`. |
+| `UV_CACHE_DIR`, `PIP_CACHE_DIR`, `HF_HOME`, `TORCHINDUCTOR_CACHE_DIR`, `TRITON_CACHE_DIR` | `/workspace/.cache/...` | Set by `/start.sh` at runtime when unset, so a child image's build never writes caches into `/workspace`. An app image that bakes warmed torch.compile / Triton caches sets the last two with `ENV` to its own writable path. Such a cache only hits on the same GPU model and the same torch / Triton / CUDA versions. |
 
 ## Ports
 
@@ -100,8 +100,30 @@ ENV NODES_AUTO_UPDATE=0
 - **Hooks**: a hook that starts a long-running service must background it. A failing hook is logged and
   the start goes on.
 - **ComfyUI arguments**: `COMFYUI_IMAGE_ARGS` belongs to the image (API: `--front-end-root` on an empty
-  directory, because ComfyUI exits without its frontend package otherwise; UI: `--enable-manager`).
-  `COMFYUI_ARGS` is yours.
+  directory, because ComfyUI exits without its frontend package otherwise, and `--disable-xformers`, so
+  a node pack that installs xformers cannot silently replace the attention backend; UI adds
+  `--enable-manager` and `--preview-method auto`). `COMFYUI_ARGS` is yours. The image sets no memory,
+  cache or attention flags: ComfyUI's defaults (dynamic VRAM, pinned memory, RAM pressure cache) are
+  what Comfy-Org recommends, and two flags from the same group (for example two cache modes) stop
+  ComfyUI from starting.
+
+## Tuning an app image
+
+ComfyUI flags an app sets in `COMFYUI_ARGS` once its VRAM, RAM and model sizes are measured
+(`COMFYUI_METRICS=1` gives the start timeline and per-node figures):
+
+| Goal | Flags |
+|---|---|
+| Load only the app's node packs | `--disable-all-custom-nodes --whitelist-custom-nodes <pack> ...` |
+| Skip the paid partner (API) nodes | `--disable-partner-nodes` |
+| Keep models cached between alternating workflows | `--cache-ram <active GB> <inactive GB>` (the default drops other workflows' models after each node) |
+| Models on local PCIe 4+ NVMe and tight RAM | `--fast-disk` (auto-detection says no on overlay and network disks) |
+| Leave VRAM for another process | `--vram-headroom <GB>` or `--reserve-vram <GB>` (above 0.25) |
+| Re-run outputs when the handler deletes files | `--force-output-rerun` |
+| Pinned memory off | `--disable-pinned-memory` only if measured: offloaded weights are then read from disk on every step |
+
+Also set `NODES_AUTO_UPDATE=0` and pin node pack versions. `--lowvram` does nothing under dynamic
+VRAM; `--highvram` and `--gpu-only` switch dynamic VRAM off.
 
 ## Development
 

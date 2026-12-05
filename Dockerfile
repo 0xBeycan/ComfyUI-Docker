@@ -98,7 +98,7 @@ ENV COMFYUI_DIR=/opt/ComfyUI \
     COMFYUI_BASE=/workspace/ComfyUI \
     COMFYUI_LISTEN=0.0.0.0 \
     COMFYUI_PORT=8188 \
-    COMFYUI_IMAGE_ARGS="--front-end-root /opt/comfyui-no-frontend" \
+    COMFYUI_IMAGE_ARGS="--front-end-root /opt/comfyui-no-frontend --disable-xformers" \
     COMFYUI_ARGS="" \
     NODES_AUTO_UPDATE=1 \
     PINNED_LATEST=0 \
@@ -157,7 +157,7 @@ COPY rootfs/ui/ /
 
 ENV COMFYUI_LISTEN=127.0.0.1 \
     COMFYUI_PORT=18188 \
-    COMFYUI_IMAGE_ARGS="--enable-manager" \
+    COMFYUI_IMAGE_ARGS="--enable-manager --disable-xformers --preview-method auto" \
     COMFYUI_METRICS=1
 
 # ---------------------------------------------------------------------------------------------------
