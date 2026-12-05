@@ -99,6 +99,7 @@ target "_common" {
     CADDY_SHA512              = CADDY_SHA512
     NOTEBOOK_VERSION          = NOTEBOOK_VERSION
     NODES_REFRESH             = NODES_REFRESH
+    IMAGE_VERSION             = VERSION
   }
   labels = {
     "org.opencontainers.image.source"   = "https://github.com/0xBeycan/ComfyUI-Docker"

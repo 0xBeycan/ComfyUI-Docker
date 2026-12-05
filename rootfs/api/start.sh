@@ -8,10 +8,18 @@
 #   4. With a command (docker run IMAGE CMD..., or a child image's CMD), exec it; otherwise run
 #      ComfyUI and restart it whenever it exits, so `pkill -f main.py` restarts it.
 # It never exits on a failed step: the pod stays reachable over SSH to look at what went wrong.
+#
+# COMFYUI_METRICS=1 measures: the start timeline (each step, then ComfyUI ready) is written to
+# $COMFYUI_BASE/user/comfyui-docker/startup.json, and BCNodes' Process Monitor is turned on.
+# COMFYUI_METRICS=0 measures nothing: the monitor is turned off (no thread, no hook).
 set -uo pipefail
 shopt -s nullglob
 
 log() { echo "[start] $*"; }
+
+started=$EPOCHREALTIME
+marks=()
+mark() { marks+=("$1=$EPOCHREALTIME"); }
 
 setup_ssh() {
     if pgrep -x sshd >/dev/null; then
@@ -106,24 +114,67 @@ run_hooks() {
     done
 }
 
+# Turn BCNodes' Process Monitor on or off to match COMFYUI_METRICS, through its own route.
+set_process_monitor() {
+    local enabled=false
+    [[ ${COMFYUI_METRICS:-0} == 1 ]] && enabled=true
+    if curl -fs -o /dev/null -X POST -H 'Content-Type: application/json' -d "{\"enabled\": $enabled}" \
+        "http://127.0.0.1:${COMFYUI_PORT}/bcnodes/monitor/enable"; then
+        log "BCNodes Process Monitor: enabled=$enabled"
+    else
+        log "BCNodes Process Monitor: no route to set it (BCNodes not loaded?)"
+    fi
+}
+
+# Seconds (3 decimals) from the start of this script to an $EPOCHREALTIME value.
+since_start() {
+    local us=$((${1/./} - ${started/./}))
+    printf '%d.%03d' $((us / 1000000)) $((us % 1000000 / 1000))
+}
+
+# The start timeline: when each step finished, in seconds since this script started.
+write_startup_metrics() {
+    local ready=$1 dir="$COMFYUI_BASE/user/comfyui-docker" entry sep=""
+    mkdir -p "$dir"
+    {
+        printf '{"image_version": "%s", "steps": {' "${COMFYUI_DOCKER_VERSION:-}"
+        for entry in "${marks[@]}" "comfyui_ready=$ready"; do
+            printf '%s"%s": %s' "$sep" "${entry%%=*}" "$(since_start "${entry#*=}")"
+            sep=", "
+        done
+        printf '}}\n'
+    } >"$dir/startup.json"
+}
+
 announce_ready() {
     until curl -fs -o /dev/null "http://127.0.0.1:${COMFYUI_PORT}/system_stats"; do sleep 1; done
+    local ready=$EPOCHREALTIME
     log "ComfyUI is ready on ${COMFYUI_LISTEN}:${COMFYUI_PORT}, ${SECONDS} s after the container started"
+    set_process_monitor
+    if [[ ${COMFYUI_METRICS:-0} == 1 ]]; then
+        write_startup_metrics "$ready" && log "start timeline: $COMFYUI_BASE/user/comfyui-docker/startup.json"
+    fi
 }
 
 setup_ssh
+mark ssh
 set_omp_threads
 export_env
 setup_workspace
+mark workspace
 update_nodes
+mark node_updates
 install_volume_node_requirements
+mark volume_node_requirements
 run_hooks
+mark hooks
 
 if (($# > 0)); then
     log "exec $*"
     exec "$@"
 fi
 
+mark comfyui_started
 announce_ready &
 ready_pid=$!
 comfy_pid=""

@@ -9,7 +9,7 @@ Two ComfyUI images that run unchanged on RunPod and vast.ai, and are meant as ba
 
 Tags: `<api|ui>-<image version>-comfyui<version>-py<python minor>-torch<version>-<cuda>`, for example
 `api-1.0.0-comfyui0.47.0-py3.14-torch2.15.0-cu134`. There is no `latest`: RunPod caches images per host, so a
-moving tag goes stale. Pin an exact tag.
+moving tag goes stale. Pin an exact tag. Tags with `-rc.N` after the image version are test builds.
 
 ## Stack
 
@@ -44,6 +44,7 @@ image creates `/workspace` on the container disk.
 | `NODES_AUTO_UPDATE` | `1` | At start, move unpinned node packs (ours) to their latest Comfy Registry release. Set `0` to keep the baked versions. |
 | `PINNED_LATEST` | `0` | At start, also move pinned packs (UI: Resolution Master) and the Manager to their latest release, to try them before a pin is bumped. |
 | `OMP_NUM_THREADS` | the container's CPU quota | Set by `/start.sh` when unset. Rented containers show every host core while their CPU quota is smaller, and an oversubscribed OpenMP pool makes CPU-side work (such as sampler noise) far slower. |
+| `COMFYUI_METRICS` | API `0`, UI `1` | `1`: write the start timeline (each start step, then ComfyUI ready, in seconds) to `/workspace/ComfyUI/user/comfyui-docker/startup.json`, and turn BCNodes' Process Monitor on. `0`: measure nothing and turn the monitor off (no thread, no hook). The same switch works on a pod and on serverless. |
 | `COMFYUI_ARGS` | empty | Extra ComfyUI arguments, space separated. vast.ai drops env values that contain `;`. |
 | `UI_PASSWORD` | none | UI image: the password, 12 or more characters. Without it ComfyUI, files and terminals are not exposed. |
 | `UI_USER` | `admin` | UI image: the user name. |

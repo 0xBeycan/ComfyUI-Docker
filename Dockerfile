@@ -101,7 +101,12 @@ ENV COMFYUI_DIR=/opt/ComfyUI \
     COMFYUI_IMAGE_ARGS="--front-end-root /opt/comfyui-no-frontend" \
     COMFYUI_ARGS="" \
     NODES_AUTO_UPDATE=1 \
-    PINNED_LATEST=0
+    PINNED_LATEST=0 \
+    COMFYUI_METRICS=0
+
+# The image's own version, for logs and the start timeline. Last, so a bump rebuilds nothing else.
+ARG IMAGE_VERSION
+ENV COMFYUI_DOCKER_VERSION=${IMAGE_VERSION}
 
 WORKDIR /workspace
 ENTRYPOINT ["/start.sh"]
@@ -152,7 +157,8 @@ COPY rootfs/ui/ /
 
 ENV COMFYUI_LISTEN=127.0.0.1 \
     COMFYUI_PORT=18188 \
-    COMFYUI_IMAGE_ARGS="--enable-manager"
+    COMFYUI_IMAGE_ARGS="--enable-manager" \
+    COMFYUI_METRICS=1
 
 # ---------------------------------------------------------------------------------------------------
 # Smoke tests, never pushed: ComfyUI's own startup check (imports every node, registers every route,
