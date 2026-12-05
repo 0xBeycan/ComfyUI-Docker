@@ -143,7 +143,7 @@ write_startup_metrics() {
     local ready=$1 dir="$COMFYUI_BASE/user/comfyui-docker" entry sep=""
     mkdir -p "$dir"
     {
-        printf '{"image_version": "%s", "steps": {' "${COMFYUI_DOCKER_VERSION:-}"
+        printf '{"steps": {'
         for entry in "${marks[@]}" "comfyui_ready=$ready"; do
             printf '%s"%s": %s' "$sep" "${entry%%=*}" "$(since_start "${entry#*=}")"
             sep=", "

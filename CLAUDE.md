@@ -11,11 +11,14 @@ on Apple Silicon. README.md describes what is in them and the contract child ima
   architecture). The bake targets `mac` and `mac-test` are `ui` and `ui-test` for linux/arm64 with torch's
   CPU build (`TORCH_CUDA=cpu`) and `--cpu` (`CPU_ONLY`).
 - `api` and `ui` are linux/amd64, `mac` is linux/arm64. GitHub Actions (`.github/workflows/build.yml`)
-  builds each on a runner of its own architecture, with no emulation, and pushes to Docker Hub when a
-  GitHub release is published; the release creates its tag. Release `vX.Y.Z` (equal to `VERSION`) is a
-  version; test images are a pre-release `vX.Y.Z-rc.N`. Publish with
-  `gh release create vX.Y.Z --target main` (add `--prerelease` for an rc); a bare tag push builds nothing.
-  Build locally only with the owner's approval (on Apple Silicon `api` and `ui` build under emulation).
+  builds each on a runner of its own architecture, with no emulation. A build of main that passes its
+  smoke tests pushes the test images `api-rc`, `ui-rc` and `mac-rc` (`RC=1`), labelled with their commit
+  (`REVISION`); the next build of main overwrites them. Test on them. A version is a GitHub release
+  `vX.Y.Z` (equal to `VERSION`), published once main's build of that commit is green:
+  `gh release create vX.Y.Z --target main`. It builds nothing: it checks that the three rc images come from
+  the release's commit and adds the version tags to them as unchanged copies. Pre-releases are not used; a
+  bare tag push builds nothing. Build locally only with the owner's approval (on Apple Silicon `api` and
+  `ui` build under emulation).
 - Scripts in the image: bash (`rootfs/**/*.sh`, `rootfs/api/usr/local/bin/comfyui`) and Python 3.14
   stdlib only (`rootfs/api/usr/local/bin/node-install`).
 

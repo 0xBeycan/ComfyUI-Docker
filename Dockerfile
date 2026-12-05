@@ -125,10 +125,6 @@ ENV COMFYUI_DIR=/opt/ComfyUI \
     COMFYUI_METRICS=0 \
     COMFYUI_DISABLE_PRODUCT_TIPS=1
 
-# The image's own version, for logs and the start timeline. Last, so a bump rebuilds nothing else.
-ARG IMAGE_VERSION
-ENV COMFYUI_DOCKER_VERSION=${IMAGE_VERSION}
-
 WORKDIR /workspace
 ENTRYPOINT ["/start.sh"]
 

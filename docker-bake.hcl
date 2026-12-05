@@ -1,8 +1,8 @@
 # Every pinned version of the images lives here. A bump is a one-line change (a downloaded binary also
 # changes its checksum for each architecture).
 # Build both images and their smoke tests: docker buildx bake
-# Build and push (CI): docker buildx bake --push release
-# The Mac image (linux/arm64), on an arm64 machine: docker buildx bake mac-test; CI pushes target mac.
+# The Mac image (linux/arm64), on an arm64 machine: docker buildx bake mac-test
+# CI on main pushes the tested images as api-rc, ui-rc and mac-rc: RC=1 docker buildx bake --push release (mac)
 
 variable "IMAGE" {
   default = "beycanai/comfyui"
@@ -12,6 +12,17 @@ variable "IMAGE" {
 # minor = ComfyUI / torch / Python bump or a new feature, patch = fixes.
 variable "VERSION" {
   default = "1.1.0"
+}
+
+# The commit an image is built from, for its revision label (CI sets it; a release checks it).
+variable "REVISION" {
+  default = ""
+}
+
+# RC=1 (CI on main) tags the images with the moving test tags api-rc, ui-rc and mac-rc instead of their
+# version tags; a release then adds the version tags to those tested images.
+variable "RC" {
+  default = ""
 }
 
 variable "UBUNTU_IMAGE" {
@@ -114,7 +125,7 @@ variable "NODES_REFRESH" {
 # build: the torch build, TORCH_CUDA for api and ui, cpu for mac.
 function "tag" {
   params = [flavor, build]
-  result = "${IMAGE}:${flavor}-${VERSION}-comfyui${trimprefix(COMFYUI_VERSION, "v")}-py${join(".", slice(split(".", PYTHON_VERSION), 0, 2))}-torch${TORCH_VERSION}-${build}"
+  result = RC != "" ? "${IMAGE}:${flavor}-rc" : "${IMAGE}:${flavor}-${VERSION}-comfyui${trimprefix(COMFYUI_VERSION, "v")}-py${join(".", slice(split(".", PYTHON_VERSION), 0, 2))}-torch${TORCH_VERSION}-${build}"
 }
 
 target "_common" {
@@ -144,11 +155,11 @@ target "_common" {
     XTERM_ADDON_FIT_VERSION   = XTERM_ADDON_FIT_VERSION
     XTERM_ADDON_FIT_SHA512    = XTERM_ADDON_FIT_SHA512
     NODES_REFRESH             = NODES_REFRESH
-    IMAGE_VERSION             = VERSION
   }
   labels = {
     "org.opencontainers.image.source"   = "https://github.com/0xBeycan/ComfyUI-Docker"
     "org.opencontainers.image.version"  = VERSION
+    "org.opencontainers.image.revision" = REVISION
     "org.opencontainers.image.licenses" = "MIT"
     "org.opencontainers.image.base.name" = "docker.io/library/${UBUNTU_IMAGE}"
     "python.version"                     = PYTHON_VERSION

@@ -2,9 +2,11 @@ name: build
 
 # Pull requests and pushes to main: lint, build the images and run their smoke tests: api and ui
 # (linux/amd64) on an x64 runner, mac (linux/arm64) natively on an arm64 runner, with no emulation.
-# A published GitHub release also pushes the images to Docker Hub. The release creates its tag:
-# release vX.Y.Z (equal to VERSION in docker-bake.hcl) is a version and also puts this README on the
-# Docker Hub page; pre-release vX.Y.Z-rc.N pushes test images tagged X.Y.Z-rc.N.
+# main (a push, or a manual run on main) then pushes the tested images to Docker Hub as the moving test
+# tags api-rc, ui-rc and mac-rc, labelled with their commit; every build of main overwrites them.
+# A published GitHub release vX.Y.Z (equal to VERSION in docker-bake.hcl) builds nothing: it checks that
+# the three rc images come from the release's commit, adds the version tags to them and puts this README
+# on the Docker Hub page. The release creates its git tag. Pre-releases are not used.
 on:
   push:
     branches: [main]
@@ -19,6 +21,7 @@ concurrency:
 
 jobs:
   lint:
+    if: github.event_name != 'release'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -35,6 +38,7 @@ jobs:
         run: uvx ruff check --target-version py314 rootfs/api/usr/local/bin/node-install rootfs/api/usr/local/bin/comfyui-extras-for rootfs/api/opt/comfyui_docker
 
   build:
+    if: github.event_name != 'release'
     needs: lint
     strategy:
       fail-fast: false
@@ -50,22 +54,10 @@ jobs:
             push: mac
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 120
+    env:
+      ON_MAIN: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
     steps:
       - uses: actions/checkout@v7
-      # Release v1.0.0 pushes VERSION 1.0.0; pre-release v1.0.0-rc.1 pushes test images tagged 1.0.0-rc.1.
-      - name: Image version from the release tag
-        if: github.event_name == 'release'
-        env:
-          PRERELEASE: ${{ github.event.release.prerelease }}
-        run: |
-          default=$(docker buildx bake --print release | jq -r '.target.api.labels["org.opencontainers.image.version"]')
-          version=${GITHUB_REF_NAME#v}
-          test "${version%%-*}" = "$default" || { echo "tag $GITHUB_REF_NAME does not match VERSION $default"; exit 1; }
-          case $version in
-            *-*) test "$PRERELEASE" = true || { echo "$GITHUB_REF_NAME must be published as a pre-release"; exit 1; } ;;
-            *) test "$PRERELEASE" = false || { echo "$GITHUB_REF_NAME must be a release, not a pre-release"; exit 1; } ;;
-          esac
-          echo "VERSION=$version" >> "$GITHUB_ENV"
       # A standard runner has about 14 GB free; the CUDA wheels alone need more. Drop preinstalled SDKs
       # (a path the arm64 runner does not have is skipped).
       - name: Free disk space
@@ -75,7 +67,7 @@ jobs:
           df -h /
       - uses: docker/setup-buildx-action@v4
       - uses: docker/login-action@v4
-        if: github.event_name == 'release'
+        if: env.ON_MAIN == 'true'
         with:
           username: beycanai
           password: ${{ secrets.DOCKERHUB_TOKEN }}
@@ -86,19 +78,62 @@ jobs:
         with:
           source: .
           targets: ${{ matrix.test }}
-      - name: Push
-        if: github.event_name == 'release'
+      # The tested images (their layers come from the smoke-test build) as api-rc, ui-rc and mac-rc.
+      - name: Push the rc images
+        if: env.ON_MAIN == 'true'
         uses: docker/bake-action@v7
         env:
           NODES_REFRESH: ${{ github.run_id }}
+          RC: "1"
+          REVISION: ${{ github.sha }}
         with:
           source: .
           targets: ${{ matrix.push }}
           push: true
-      # A release (not a pre-release) also puts this README on the Docker Hub repository page, once. The
-      # token needs Read, Write, Delete for that.
+      - run: df -h /
+        if: always()
+
+  release:
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Release tag matches VERSION
+        env:
+          PRERELEASE: ${{ github.event.release.prerelease }}
+        run: |
+          test "$PRERELEASE" = false || { echo "pre-releases are not used: test the api-rc, ui-rc and mac-rc images"; exit 1; }
+          version=$(docker buildx bake --print release | jq -r '.target.api.labels["org.opencontainers.image.version"]')
+          test "$GITHUB_REF_NAME" = "v$version" || { echo "tag $GITHUB_REF_NAME does not match VERSION $version"; exit 1; }
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          username: beycanai
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      # All three rc images must come from this commit and carry this version before any tag is added.
+      # A single image index as the source makes imagetools create a carbon copy: same digest.
+      - name: Version tags on the tested rc images
+        run: |
+          docker buildx bake --print release mac > "$RUNNER_TEMP/bake.json"
+          for flavor in api ui mac; do
+            rc=beycanai/comfyui:$flavor-rc
+            labels=$(docker buildx imagetools inspect "$rc" --format '{{json .Image}}' | jq -c '.config.Labels // (to_entries[0].value.config.Labels)')
+            revision=$(jq -r '."org.opencontainers.image.revision"' <<<"$labels")
+            version=$(jq -r '."org.opencontainers.image.version"' <<<"$labels")
+            test "$revision" = "$GITHUB_SHA" || { echo "$rc is from commit $revision, the release from $GITHUB_SHA: wait for main's build of this commit, then re-run this job"; exit 1; }
+            test "v$version" = "$GITHUB_REF_NAME" || { echo "$rc is version $version, the release $GITHUB_REF_NAME"; exit 1; }
+          done
+          for flavor in api ui mac; do
+            rc=beycanai/comfyui:$flavor-rc
+            tag=$(jq -r --arg t "$flavor" '.target[$t].tags[0]' "$RUNNER_TEMP/bake.json")
+            docker buildx imagetools create --tag "$tag" "$rc"
+            rc_digest=$(docker buildx imagetools inspect "$rc" --format '{{json .Manifest}}' | jq -r .digest)
+            tag_digest=$(docker buildx imagetools inspect "$tag" --format '{{json .Manifest}}' | jq -r .digest)
+            test "$tag_digest" = "$rc_digest" || { echo "$tag ($tag_digest) is not $rc ($rc_digest)"; exit 1; }
+            echo "$tag = $rc ($rc_digest)"
+          done
+      # The README on the Docker Hub repository page. The token needs Read, Write, Delete for that.
       - name: Docker Hub description
-        if: github.event_name == 'release' && !github.event.release.prerelease && matrix.push == 'release'
         uses: peter-evans/dockerhub-description@v5
         with:
           username: beycanai
@@ -106,5 +141,3 @@ jobs:
           repository: beycanai/comfyui
           short-description: "ComfyUI base images: API and UI for RunPod and vast.ai (CUDA 13), Mac for local development"
           enable-url-completion: true
-      - run: df -h /
-        if: always()
