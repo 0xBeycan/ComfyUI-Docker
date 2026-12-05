@@ -53,5 +53,18 @@ if grep -q "IMPORT FAILED" <<<"$out"; then
     echo "FAIL: a node pack failed to import"
     exit 1
 fi
+
+echo "== COMFYUI_EXTRAS_ALLOW loads only the listed built-in extra file"
+# shellcheck disable=SC2086
+if ! out=$(COMFYUI_EXTRAS_ALLOW=nodes_post_processing.py python main.py --quick-test-for-ci --cpu --base-directory "$base" $COMFYUI_IMAGE_ARGS 2>&1); then
+    echo "$out"
+    echo "FAIL: ComfyUI did not start with COMFYUI_EXTRAS_ALLOW"
+    exit 1
+fi
+grep "COMFYUI_EXTRAS_ALLOW" <<<"$out"
+if ! grep -q "COMFYUI_EXTRAS_ALLOW: loaded 1 built-in extra files" <<<"$out"; then
+    echo "FAIL: the allow-list did not apply"
+    exit 1
+fi
 rm -rf "$base"
 echo "== smoke test passed ($flavor)"

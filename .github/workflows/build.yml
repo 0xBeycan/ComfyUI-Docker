@@ -29,7 +29,7 @@ jobs:
         with:
           enable-cache: false
       - name: ruff
-        run: uvx ruff check --target-version py314 rootfs/api/usr/local/bin/node-install
+        run: uvx ruff check --target-version py314 rootfs/api/usr/local/bin/node-install rootfs/api/usr/local/bin/comfyui-extras-for rootfs/api/opt/ComfyUI/custom_nodes/comfyui_docker
 
   build:
     needs: lint

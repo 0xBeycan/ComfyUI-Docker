@@ -1,0 +1,55 @@
+#!/opt/venv/bin/python
+"""Print the COMFYUI_EXTRAS_ALLOW list that a set of workflows needs.
+
+    comfyui-extras-for WORKFLOW.json [...]
+
+Reads UI-format workflows (nodes, subgraph definitions) and API-format ones (class_type), asks a
+running ComfyUI which file each node type comes from (/object_info, python_module) and prints the
+built-in extra files (comfy_extras/*.py) the workflows use, space separated. Run it against a ComfyUI
+that loads every extra file (COMFYUI_EXTRAS_ALLOW unset), e.g. on a UI pod: COMFYUI_PORT picks the
+port (default 8188). Node types the server does not know are listed on stderr.
+"""
+
+import json
+import os
+import sys
+import urllib.request
+
+FRONTEND_ONLY = {"Note", "MarkdownNote", "Reroute", "PrimitiveNode"}
+
+
+def node_types(workflow):
+    if "nodes" in workflow:  # UI format, with subgraphs
+        graphs = [workflow] + workflow.get("definitions", {}).get("subgraphs", [])
+        for graph in graphs:
+            for node in graph.get("nodes", []):
+                yield node.get("type", "")
+    else:  # API format
+        for node in workflow.values():
+            if isinstance(node, dict) and "class_type" in node:
+                yield node["class_type"]
+
+
+def main():
+    if len(sys.argv) < 2:
+        sys.exit(__doc__.split("\n\n")[1])
+    port = os.environ.get("COMFYUI_PORT", "8188")
+    with urllib.request.urlopen(f"http://127.0.0.1:{port}/object_info", timeout=60) as response:
+        modules = {name: info.get("python_module", "") for name, info in json.load(response).items()}
+    files, unknown = set(), set()
+    for path in sys.argv[1:]:
+        with open(path, encoding="utf-8") as f:
+            for node_type in node_types(json.load(f)):
+                module = modules.get(node_type)
+                if module is None:
+                    if node_type and node_type not in FRONTEND_ONLY and len(node_type) != 36:  # 36: subgraph UUID
+                        unknown.add(node_type)
+                elif module.startswith("comfy_extras."):
+                    files.add(module.split(".")[1] + ".py")
+    if unknown:
+        print("unknown node types (not loaded on this server): " + " ".join(sorted(unknown)), file=sys.stderr)
+    print(" ".join(sorted(files)))
+
+
+if __name__ == "__main__":
+    main()

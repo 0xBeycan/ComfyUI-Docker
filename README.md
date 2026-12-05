@@ -45,6 +45,7 @@ image creates `/workspace` on the container disk.
 | `PINNED_LATEST` | `0` | At start, also move pinned packs (UI: Resolution Master) and the Manager to their latest release, to try them before a pin is bumped. |
 | `OMP_NUM_THREADS` | the container's CPU quota | Set by `/start.sh` when unset. Rented containers show every host core while their CPU quota is smaller, and an oversubscribed OpenMP pool makes CPU-side work (such as sampler noise) far slower. |
 | `COMFYUI_METRICS` | API `0`, UI `1` | `1`: write the start timeline (each start step, then ComfyUI ready, in seconds) to `/workspace/ComfyUI/user/comfyui-docker/startup.json`, and turn BCNodes' Process Monitor on. `0`: measure nothing and turn the monitor off (no thread, no hook). The same switch works on a pod and on serverless. |
+| `COMFYUI_EXTRAS_ALLOW` | empty | Space-separated built-in extra node files (`comfy_extras/*.py`) to load; the others are skipped at startup. Empty loads them all. `comfyui-extras-for WORKFLOW.json ...` prints the list a set of workflows needs (run it where every file is loaded). A workflow that needs a skipped file fails at `/prompt`, not at startup. |
 | `COMFYUI_ARGS` | empty | Extra ComfyUI arguments, space separated. vast.ai drops env values that contain `;`. |
 | `UI_PASSWORD` | none | UI image: the password, 12 or more characters. Without it ComfyUI, files and terminals are not exposed. |
 | `UI_USER` | `admin` | UI image: the user name. |
@@ -115,7 +116,8 @@ ComfyUI flags an app sets in `COMFYUI_ARGS` once its VRAM, RAM and model sizes a
 
 | Goal | Flags |
 |---|---|
-| Load only the app's node packs | `--disable-all-custom-nodes --whitelist-custom-nodes <pack> ...` |
+| Load only the app's node packs | `--disable-all-custom-nodes --whitelist-custom-nodes comfyui_docker <pack> ...` (keep `comfyui_docker`: it carries `COMFYUI_EXTRAS_ALLOW`) |
+| Load only the built-in extra nodes the workflows use | `COMFYUI_EXTRAS_ALLOW=$(comfyui-extras-for workflows/*.json)` |
 | Skip the paid partner (API) nodes | `--disable-partner-nodes` |
 | Keep models cached between alternating workflows | `--cache-ram <active GB> <inactive GB>` (the default drops other workflows' models after each node) |
 | Models on local PCIe 4+ NVMe and tight RAM | `--fast-disk` (auto-detection says no on overlay and network disks) |
