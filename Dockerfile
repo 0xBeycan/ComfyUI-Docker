@@ -93,6 +93,12 @@ RUN --mount=type=cache,target=/root/.cache/uv \
     && UV_CACHE_DIR=/root/.cache/uv node-install comfyui-bcnodes comfyui-bcvideonodes comfyui-convrot-controlnet
 
 COPY rootfs/api/ /
+# The image's own pack, linked: ComfyUI-Manager leaves a linked pack alone (no invalid-install notice,
+# no reinstall or uninstall).
+# .hushlogin: Ubuntu's bash.bashrc runs `groups` for its sudo hint, which prints "cannot find name for
+# group ID ..." for the unnamed supplementary group the host gives the container.
+RUN ln -s /opt/comfyui_docker /opt/ComfyUI/custom_nodes/comfyui_docker \
+    && touch /root/.hushlogin
 
 ENV COMFYUI_DIR=/opt/ComfyUI \
     COMFYUI_BASE=/workspace/ComfyUI \
@@ -102,7 +108,8 @@ ENV COMFYUI_DIR=/opt/ComfyUI \
     COMFYUI_ARGS="" \
     NODES_AUTO_UPDATE=1 \
     PINNED_LATEST=0 \
-    COMFYUI_METRICS=0
+    COMFYUI_METRICS=0 \
+    COMFYUI_DISABLE_PRODUCT_TIPS=1
 
 # The image's own version, for logs and the start timeline. Last, so a bump rebuilds nothing else.
 ARG IMAGE_VERSION
@@ -116,12 +123,14 @@ FROM api AS ui
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
-# The frontend packages at the versions this ComfyUI release pins, and the Manager it pins.
+# The frontend packages at the versions this ComfyUI release pins, and the Manager it pins, with
+# matrix-nio, the Manager's optional dependency for sharing to Matrix (it warns at every start without it).
+ARG MATRIX_NIO_VERSION
 RUN --mount=type=cache,target=/root/.cache/uv \
     grep -E '^comfyui-(frontend-package|workflow-templates|embedded-docs)\b' /opt/ComfyUI/requirements.txt \
         > /tmp/requirements-ui.txt \
     && UV_CACHE_DIR=/root/.cache/uv uv pip install --compile-bytecode \
-        -r /tmp/requirements-ui.txt -r /opt/ComfyUI/manager_requirements.txt \
+        -r /tmp/requirements-ui.txt -r /opt/ComfyUI/manager_requirements.txt "matrix-nio==${MATRIX_NIO_VERSION}" \
     && rm /tmp/requirements-ui.txt
 
 ARG RESOLUTION_MASTER_VERSION

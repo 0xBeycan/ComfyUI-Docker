@@ -50,6 +50,10 @@ variable "RESOLUTION_MASTER_VERSION" {
   default = "2.0.3"
 }
 
+variable "MATRIX_NIO_VERSION" {
+  default = "0.26.0"
+}
+
 variable "FILEBROWSER_VERSION" {
   default = "v2.1.0-stable"
 }
@@ -93,6 +97,7 @@ target "_common" {
     TORCH_CUDA                = TORCH_CUDA
     COMFYUI_VERSION           = COMFYUI_VERSION
     RESOLUTION_MASTER_VERSION = RESOLUTION_MASTER_VERSION
+    MATRIX_NIO_VERSION        = MATRIX_NIO_VERSION
     FILEBROWSER_VERSION       = FILEBROWSER_VERSION
     FILEBROWSER_SHA256        = FILEBROWSER_SHA256
     CADDY_VERSION             = CADDY_VERSION

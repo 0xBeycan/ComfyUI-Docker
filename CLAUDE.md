@@ -20,7 +20,7 @@ Run from the repo root before every commit:
 ```sh
 docker run --rm -v "$PWD:/mnt" -w /mnt koalaman/shellcheck:stable rootfs/api/start.sh rootfs/api/usr/local/bin/comfyui rootfs/ui/start.d/*.sh tests/*.sh
 docker run --rm -i -v "$PWD/.hadolint.yaml:/.config/hadolint.yaml" hadolint/hadolint < Dockerfile
-uvx ruff check --target-version py314 rootfs/api/usr/local/bin/node-install rootfs/api/usr/local/bin/comfyui-extras-for rootfs/api/opt/ComfyUI/custom_nodes/comfyui_docker
+uvx ruff check --target-version py314 rootfs/api/usr/local/bin/node-install rootfs/api/usr/local/bin/comfyui-extras-for rootfs/api/opt/comfyui_docker
 docker buildx bake --print >/dev/null
 ```
 

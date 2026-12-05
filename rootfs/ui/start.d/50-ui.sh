@@ -3,12 +3,27 @@
 #   - PINNED_LATEST=1 moves the Manager to its latest release (node packs are handled by /start.sh)
 #   - starts FileBrowser (127.0.0.1:18080), Jupyter (127.0.0.1:18888) and Caddy, which puts basic auth
 #     (user UI_USER, default admin; password UI_PASSWORD) in front of ComfyUI :8188, files :8080 and
-#     terminals :8888 (on vast.ai the Open button's token passes too, see the Caddyfile). Without a
+#     terminals :8888 (on vast.ai and RunPod the link token passes too, see the Caddyfile). Without a
 #     UI_PASSWORD of 12+ characters nothing is exposed; SSH still works.
+#   - logs the public addresses, which Caddy also gives the frontend's File manager and Terminal
+#     buttons (/opt/comfyui_docker/web/links.js)
 set -uo pipefail
 shopt -s nullglob
 
 log() { echo "[ui] $*"; }
+
+# Public address of a service port: RunPod's proxy, vast.ai's mapped port, or ":port" on the host the
+# browser already uses.
+public_url() {
+    local port=$1 mapped=VAST_TCP_PORT_$1
+    if [[ -n ${RUNPOD_POD_ID:-} ]]; then
+        echo "https://${RUNPOD_POD_ID}-${port}.proxy.runpod.net"
+    elif [[ -n ${!mapped:-} && -n ${PUBLIC_IPADDR:-} ]]; then
+        echo "http://${PUBLIC_IPADDR}:${!mapped}"
+    else
+        echo ":${port}"
+    fi
+}
 
 if [[ ${PINNED_LATEST:-0} == 1 ]]; then
     log "PINNED_LATEST=1: moving the Manager to its latest release"
@@ -25,17 +40,30 @@ mkdir -p /workspace/.filebrowser /tmp/filebrowser
 nohup filebrowser -c /etc/filebrowser/config.yaml >>/var/log/filebrowser.log 2>&1 &
 
 # RunPod's proxy hands Jupyter an internal Host, so its origin check needs the pod's public origin.
+# Language servers off: Jupyter serves terminals only.
+# A command started with & in a script ignores SIGINT and SIGQUIT, and the terminals' shells would
+# inherit that (Ctrl+C would do nothing): env puts both back to their defaults.
 origin=()
 [[ -n ${RUNPOD_POD_ID:-} ]] && origin=(--ServerApp.allow_origin="https://${RUNPOD_POD_ID}-8888.proxy.runpod.net")
-nohup /opt/jupyter/bin/jupyter-notebook --no-browser --allow-root "${origin[@]}" \
+nohup env --default-signal=INT,QUIT /opt/jupyter/bin/jupyter-notebook --no-browser --allow-root "${origin[@]}" \
     --ServerApp.ip=127.0.0.1 --ServerApp.port=18888 --ServerApp.allow_remote_access=True \
     --ServerApp.trust_xheaders=True --ServerApp.root_dir=/workspace \
     --IdentityProvider.token= --JupyterNotebookApp.default_url=/terminals/1 \
     --ServerApp.terminado_settings='{"shell_command": ["/bin/bash"]}' \
+    --ServerApp.jpserver_extensions=jupyter_lsp=False \
     >>/var/log/jupyter.log 2>&1 &
 
+comfyui_url=$(public_url 8188)
+files_url=$(public_url 8080)
+terminal_url=$(public_url 8888)
+# The link token (see the Caddyfile): vast.ai's Open-button token; on RunPod, where every service has
+# its own proxy host and so its own cookies, a random one per start; elsewhere none, since a cookie set
+# on a bare host would reach every port of it (the buttons then open without it and ask for the password).
+link_token=${OPEN_BUTTON_TOKEN:-}
+[[ -z $link_token && -n ${RUNPOD_POD_ID:-} ]] && link_token=$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n')
 UI_USER=${UI_USER:-admin} \
     UI_PASSWORD_HASH=$(printf '%s' "$password" | caddy hash-password --algorithm argon2id) \
+    UI_FILES_URL=$files_url UI_TERMINAL_URL=$terminal_url UI_LINK_TOKEN=$link_token \
     nohup caddy run --config /etc/caddy/Caddyfile --adapter caddyfile >>/var/log/caddy.log 2>&1 &
 
-log "ComfyUI :8188, files :8080, terminals :8888 (user ${UI_USER:-admin})"
+log "ComfyUI $comfyui_url, files $files_url, terminals $terminal_url (user ${UI_USER:-admin})"

@@ -29,6 +29,7 @@ Every version is pinned in [`docker-bake.hcl`](docker-bake.hcl).
 |---|---|
 | `/opt/ComfyUI` | ComfyUI code |
 | `/opt/ComfyUI/custom_nodes` | node packs baked into the image |
+| `/opt/comfyui_docker` | the image's own pack (`COMFYUI_EXTRAS_ALLOW`; UI: the File manager and Terminal buttons), linked into `/opt/ComfyUI/custom_nodes`; ComfyUI-Manager leaves a linked pack alone |
 | `/workspace/ComfyUI` | ComfyUI's `--base-directory`: `models`, `custom_nodes` (yours and the Manager's), `input`, `output`, `user` |
 | `/workspace/.cache` | uv, pip and Hugging Face caches |
 | `/var/log/comfyui.log` | ComfyUI log (also on the container log) |
@@ -46,10 +47,11 @@ image creates `/workspace` on the container disk.
 | `OMP_NUM_THREADS` | the container's CPU quota | Set by `/start.sh` when unset. Rented containers show every host core while their CPU quota is smaller, and an oversubscribed OpenMP pool makes CPU-side work (such as sampler noise) far slower. |
 | `COMFYUI_METRICS` | API `0`, UI `1` | `1`: write the start timeline (each start step, then ComfyUI ready, in seconds) to `/workspace/ComfyUI/user/comfyui-docker/startup.json`, and turn BCNodes' Process Monitor on. `0`: measure nothing and turn the monitor off (no thread, no hook). The same switch works on a pod and on serverless. |
 | `COMFYUI_EXTRAS_ALLOW` | empty | Space-separated built-in extra node files (`comfy_extras/*.py`) to load; the others are skipped at startup. Empty loads them all. `comfyui-extras-for WORKFLOW.json ...` prints the list a set of workflows needs (run it where every file is loaded). A workflow that needs a skipped file fails at `/prompt`, not at startup. |
+| `COMFYUI_DISABLE_PRODUCT_TIPS` | `1` | ComfyUI's own switch: `1` keeps Comfy Org's product tips out of the log. |
 | `COMFYUI_ARGS` | empty | Extra ComfyUI arguments, space separated. vast.ai drops env values that contain `;`. |
 | `UI_PASSWORD` | none | UI image: the password, 12 or more characters. Without it ComfyUI, files and terminals are not exposed. |
 | `UI_USER` | `admin` | UI image: the user name. |
-| `OPEN_BUTTON_TOKEN` | set by vast.ai | UI image: vast.ai's Open button opens ComfyUI with this token. A request with it passes without the password and gets a cookie that opens all three ports. The browser sends that cookie to every port on the instance's IP, other renters' services on the same machine included. Unset (RunPod), only the password works. |
+| `OPEN_BUTTON_TOKEN` | set by vast.ai | UI image: the link token on vast.ai (on RunPod a random one per start; elsewhere none). vast.ai's Open button opens ComfyUI with it, and the File manager and Terminal buttons carry it. A request with the token passes without the password and gets a cookie for that host, so one login opens all three services. On vast.ai the browser sends that cookie to every port on the instance's IP, other renters' services on the same machine included. Without a token (plain `docker run`) each service asks for the password once. |
 | `UV_CACHE_DIR`, `PIP_CACHE_DIR`, `HF_HOME`, `TORCHINDUCTOR_CACHE_DIR`, `TRITON_CACHE_DIR` | `/workspace/.cache/...` | Set by `/start.sh` at runtime when unset, so a child image's build never writes caches into `/workspace`. An app image that bakes warmed torch.compile / Triton caches sets the last two with `ENV` to its own writable path. Such a cache only hits on the same GPU model and the same torch / Triton / CUDA versions. |
 
 ## Ports
@@ -58,7 +60,7 @@ image creates `/workspace` on the container disk.
 |---|---|---|
 | 22/tcp | both | SSH |
 | 8188 | API | ComfyUI on 0.0.0.0, no auth. Do not expose it publicly: reach it over SSH (`ssh -L 8188:localhost:8188 ...`). |
-| 8188 | UI | ComfyUI, behind basic auth (on vast.ai also the Open button's token, see `OPEN_BUTTON_TOKEN`) |
+| 8188 | UI | ComfyUI, behind basic auth or the link token (see `OPEN_BUTTON_TOKEN`). The action bar has File manager and Terminal buttons that open the other two services in a new tab, without a second login. |
 | 8080 | UI | file manager, behind the same auth |
 | 8888 | UI | web terminals, behind the same auth: `/` opens `/terminals/1`; `/terminals/2`, `/terminals/3`, ... open more. A terminal survives a closed tab. `GET /api/status` answers without auth, for RunPod's readiness check. |
 
@@ -83,6 +85,7 @@ mapped ports as plain HTTP.
 FROM beycanai/comfyui:api-1.0.0-comfyui0.47.0-py3.14-torch2.15.0-cu134
 
 # Node packs from the Comfy Registry. ID==VERSION pins a pack; a bare ID takes the latest release.
+# A pack goes to /opt/ComfyUI/custom_nodes/<ID in lower case>, the name --whitelist-custom-nodes takes.
 RUN node-install my-node-pack==1.2.3
 
 # Python packages go into the same venv; the constraint file keeps torch.
@@ -118,7 +121,7 @@ ComfyUI flags an app sets in `COMFYUI_ARGS` once its VRAM, RAM and model sizes a
 
 | Goal | Flags |
 |---|---|
-| Load only the app's node packs | `--disable-all-custom-nodes --whitelist-custom-nodes comfyui_docker <pack> ...` (keep `comfyui_docker`: it carries `COMFYUI_EXTRAS_ALLOW`) |
+| Load only the app's node packs | `--disable-all-custom-nodes --whitelist-custom-nodes comfyui_docker <pack folder> ...` (keep `comfyui_docker`: it carries `COMFYUI_EXTRAS_ALLOW`; a pack folder is its ID in lower case) |
 | Load only the built-in extra nodes the workflows use | `COMFYUI_EXTRAS_ALLOW=$(comfyui-extras-for workflows/*.json)` |
 | Skip the paid partner (API) nodes | `--disable-partner-nodes` |
 | Keep models cached between alternating workflows | `--cache-ram <active GB> <inactive GB>` (the default drops other workflows' models after each node) |

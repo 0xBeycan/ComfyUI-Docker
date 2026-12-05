@@ -5,7 +5,8 @@
     node-install --update              move unpinned packs to their latest release
     node-install --update-pinned       move pinned packs to their latest release (to try it)
 
-A pack goes to <dir>/<ID> (default $COMFYUI_DIR/custom_nodes, the same layout ComfyUI-Manager uses).
+A pack goes to <dir>/<ID in lower case> (default $COMFYUI_DIR/custom_nodes), so every folder name is lower
+case whatever case the registry ID has.
 Its requirements.txt is installed with uv into the active venv (UV_CONSTRAINT keeps torch), then its
 install.py runs with this Python. The installed version and whether it was pinned are recorded in
 <pack>/.node-install.json; a pinned pack moved by --update-pinned keeps its pinned mark. Install mode
@@ -58,7 +59,7 @@ def extract(archive, target):
 
 def install(node_id, version, pinned, nodes_dir):
     version, url = resolve(node_id, version)
-    final = os.path.join(nodes_dir, node_id)
+    final = os.path.join(nodes_dir, node_id.lower())
     staging = tempfile.mkdtemp(prefix=f".{node_id}-", dir=nodes_dir)
     try:
         archive = os.path.join(staging, "node.zip")

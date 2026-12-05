@@ -7,11 +7,12 @@
 # top-level page loads (RunPod's Connect link, vast's Open button). Over HTTPS (RunPod) browsers
 # send Sec-Fetch-Site; over plain HTTP (vast) they do not, and the Origin header is checked instead.
 #
-# vast.ai's Open button opens http://<ip>:<port of 8188>/?token=<OPEN_BUTTON_TOKEN> and enables itself
-# only when that URL answers 200. A request with that token (the instance's own secret, which vast puts
-# in the container env) passes without the password and gets a cookie with it; the cookie lets the
-# browser into all three ports (cookies belong to the host, not the port). Without OPEN_BUTTON_TOKEN
-# (RunPod, docker run) the token path is off and only the password works.
+# The link token (UI_LINK_TOKEN, from /start.d/50-ui.sh): vast.ai's OPEN_BUTTON_TOKEN, on RunPod a random
+# one per start, elsewhere none (the token path is then off and only the password works).
+# A request with ?token=<it> passes without the password, gets a cookie with it for that
+# host, and reaches the service without the token. So vast.ai's Open button (which opens
+# http://<ip>:<port of 8188>/?token=<OPEN_BUTTON_TOKEN> and enables itself only when that answers 200)
+# and the frontend's File manager and Terminal buttons (which carry the token) need no second login.
 # The cookie name carries vast's CONTAINER_ID, so two instances on one host IP keep their own cookies.
 # Because cookies ignore the port, the browser also sends this one to every other port on that IP,
 # including other renters' services on the same machine (vast's own Instance Portal does the same).
@@ -19,15 +20,23 @@
 	admin off
 	auto_https off
 	persist_config off
+	# HTTP/2 and HTTP/3 need TLS, which is off here (RunPod's proxy and vast.ai's ports speak HTTP/1.1).
+	servers {
+		protocols h1
+	}
 }
 
 (protected) {
-	@open_button_token expression `"{$OPEN_BUTTON_TOKEN}" != "" && {http.request.uri.query.token} == "{$OPEN_BUTTON_TOKEN}"`
-	@password_required not expression `"{$OPEN_BUTTON_TOKEN}" != "" && ({http.request.uri.query.token} == "{$OPEN_BUTTON_TOKEN}" || {http.request.cookie.comfyui_docker_auth_{$CONTAINER_ID}} == "{$OPEN_BUTTON_TOKEN}")`
+	@link_token expression `"{$UI_LINK_TOKEN}" != "" && {http.request.uri.query.token} == "{$UI_LINK_TOKEN}"`
+	@link_auth expression `"{$UI_LINK_TOKEN}" != "" && ({http.request.uri.query.token} == "{$UI_LINK_TOKEN}" || {http.request.cookie.comfyui_docker_auth_{$CONTAINER_ID}} == "{$UI_LINK_TOKEN}")`
+	# Decided first (vars runs before uri), since uri below takes the token out of the request.
+	vars @link_auth link_auth yes
+	@password_required not vars link_auth yes
 	basic_auth @password_required argon2id {
 		{$UI_USER} {$UI_PASSWORD_HASH}
 	}
-	header @open_button_token Set-Cookie "comfyui_docker_auth_{$CONTAINER_ID}={$OPEN_BUTTON_TOKEN}; Path=/; HttpOnly; SameSite=Lax"
+	header @link_token Set-Cookie "comfyui_docker_auth_{$CONTAINER_ID}={$UI_LINK_TOKEN}; Path=/; HttpOnly; SameSite=Lax"
+	uri @link_token query -token
 
 	@navigation {
 		method GET HEAD
@@ -49,10 +58,18 @@
 	respond @foreign_origin "cross-origin request refused" 403
 }
 
-# ComfyUI
+# ComfyUI. UI_FILES_URL and UI_TERMINAL_URL (from /start.d/50-ui.sh) are the public addresses the
+# frontend's File manager and Terminal buttons open with the link token (/opt/comfyui_docker/web/links.js).
 :8188 {
 	import protected
-	reverse_proxy 127.0.0.1:18188
+	header /comfyui-docker/links Content-Type application/json
+	respond /comfyui-docker/links `{"files": "{$UI_FILES_URL}", "terminal": "{$UI_TERMINAL_URL}", "token": "{$UI_LINK_TOKEN}"}` 200
+	# Caddy starts before ComfyUI: a request in that window (a page load, vast.ai's Open-button probe)
+	# waits for ComfyUI instead of failing with 502.
+	reverse_proxy 127.0.0.1:18188 {
+		lb_try_duration 60s
+		lb_try_interval 500ms
+	}
 }
 
 # FileBrowser Quantum

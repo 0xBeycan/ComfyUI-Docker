@@ -28,17 +28,23 @@ if [[ $flavor == ui ]]; then
     # The Manager imports comfy.* at import time, so only its install is checked here; the ComfyUI
     # startup check below loads it for real (--enable-manager).
     python -c 'import importlib.metadata as m; print("frontend", m.version("comfyui-frontend-package"), "manager", m.version("comfyui-manager"))'
-    cat /opt/ComfyUI/custom_nodes/Comfyui-Resolution-Master/.node-install.json; echo
+    cat /opt/ComfyUI/custom_nodes/comfyui-resolution-master/.node-install.json; echo
     filebrowser version
     caddy version
     UI_USER=admin UI_PASSWORD_HASH=$(printf 'smoke-test-password' | caddy hash-password) \
         caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
-    # vast.ai sets OPEN_BUTTON_TOKEN: the token path of the Caddyfile must parse too.
-    UI_USER=admin UI_PASSWORD_HASH=$(printf 'smoke-test-password' | caddy hash-password) OPEN_BUTTON_TOKEN=smoke-test-token CONTAINER_ID=1 \
+    # 50-ui.sh always sets the link token and the public addresses: that form must parse too.
+    UI_USER=admin UI_PASSWORD_HASH=$(printf 'smoke-test-password' | caddy hash-password) UI_LINK_TOKEN=smoke-test-token CONTAINER_ID=1 \
+        UI_FILES_URL=:8080 UI_TERMINAL_URL=:8888 \
         caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
     /opt/jupyter/bin/jupyter-notebook --version
     bash -n /start.d/50-ui.sh
 fi
+
+echo "== the image's own pack is a link (ComfyUI-Manager leaves linked packs alone)"
+test -L /opt/ComfyUI/custom_nodes/comfyui_docker
+test -f /opt/ComfyUI/custom_nodes/comfyui_docker/prestartup_script.py
+test -f /opt/ComfyUI/custom_nodes/comfyui_docker/web/links.js
 
 echo "== ComfyUI startup check (imports every node, registers every route, exits before binding)"
 base=$(mktemp -d)

@@ -5,6 +5,9 @@
 #   COMFYUI_IMAGE_ARGS            set by the image (api: --front-end-root, ui: --enable-manager)
 #   COMFYUI_ARGS                  yours, space separated (vast.ai drops env values that contain ';')
 cd "$COMFYUI_DIR" || exit 1
+# ComfyUI-Manager does not read --base-directory: it takes the base from this variable (else the code
+# path) and hands it to the install scripts of the packs it installs.
+export COMFYUI_FOLDERS_BASE_PATH="${COMFYUI_FOLDERS_BASE_PATH:-$COMFYUI_BASE}"
 # shellcheck disable=SC2086  # the two *_ARGS variables are space-separated word lists
 exec python main.py --listen "$COMFYUI_LISTEN" --port "$COMFYUI_PORT" --base-directory "$COMFYUI_BASE" \
     $COMFYUI_IMAGE_ARGS $COMFYUI_ARGS "$@"
