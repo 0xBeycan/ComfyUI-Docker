@@ -21,6 +21,9 @@ Every version is pinned in [`docker-bake.hcl`](docker-bake.hcl).
 - torch and torchvision on CUDA 13.x. Hosts need an NVIDIA driver of 580 or newer and a Turing or newer
   GPU. A constraint file (`UV_CONSTRAINT`, `PIP_CONSTRAINT`) keeps every later install on this torch.
 - ComfyUI at a pinned release tag, in `/opt/ComfyUI`.
+- SageAttention 2.2, built for this Python, torch and CUDA, installed by ComfyUI-BCNodes from its wheel
+  manifest. Its kernels cover compute capability 8.0, 8.6, 8.9 and 12.0 (Ampere, Ada, consumer and
+  workstation Blackwell), not 9.0 (H100, H200) or 10.0 (B200, B300); its fp8 path needs 8.9 or newer.
 - linux/amd64 only.
 
 ## Layout

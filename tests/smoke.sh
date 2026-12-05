@@ -23,6 +23,17 @@ for pack in comfyui-bcnodes comfyui-bcvideonodes comfyui-convrot-controlnet; do
     cat "/opt/ComfyUI/custom_nodes/$pack/.node-install.json"; echo
 done
 
+echo "== SageAttention, installed by BCNodes from its wheel manifest, built for this torch and CUDA"
+python - <<'PY'
+import importlib.metadata
+import torch
+version = importlib.metadata.version("sageattention")
+torch_base, cuda = torch.__version__.split("+")
+want = f"+{cuda}torch{'.'.join(torch_base.split('.')[:2])}"
+assert version.endswith(want), (version, want)
+print("sageattention", version)
+PY
+
 if [[ $flavor == ui ]]; then
     echo "== UI services"
     # The Manager imports comfy.* at import time, so only its install is checked here; the ComfyUI
