@@ -1,0 +1,57 @@
+#!/bin/bash
+# Build-time smoke test, run inside the image by the api-test and ui-test targets (CPU only: there is
+# no GPU at build time). Usage: smoke.sh api|ui
+set -euo pipefail
+flavor=$1
+
+echo "== torch is the pinned build"
+python - <<'EOF'
+import torch, torchvision
+pins = dict(line.strip().split("==") for line in open("/etc/comfyui-docker/constraints.txt") if line.strip())
+assert torch.__version__ == pins["torch"], (torch.__version__, pins["torch"])
+assert torchvision.__version__ == pins["torchvision"], (torchvision.__version__, pins["torchvision"])
+print("torch", torch.__version__, "torchvision", torchvision.__version__, "CUDA", torch.version.cuda)
+EOF
+
+echo "== scripts parse"
+bash -n /start.sh
+bash -n /usr/local/bin/comfyui
+python -m py_compile /usr/local/bin/node-install
+
+echo "== node packs recorded by node-install"
+for pack in comfyui-bcnodes comfyui-bcvideonodes comfyui-convrot-controlnet; do
+    cat "/opt/ComfyUI/custom_nodes/$pack/.node-install.json"; echo
+done
+
+if [[ $flavor == ui ]]; then
+    echo "== UI services"
+    # The Manager imports comfy.* at import time, so only its install is checked here; the ComfyUI
+    # startup check below loads it for real (--enable-manager).
+    python -c 'import importlib.metadata as m; print("frontend", m.version("comfyui-frontend-package"), "manager", m.version("comfyui-manager"))'
+    cat /opt/ComfyUI/custom_nodes/Comfyui-Resolution-Master/.node-install.json; echo
+    filebrowser version
+    caddy version
+    UI_USER=admin UI_PASSWORD_HASH=$(printf 'smoke-test-password' | caddy hash-password) \
+        caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+    /opt/jupyter/bin/jupyter-notebook --version
+    bash -n /start.d/50-ui.sh
+fi
+
+echo "== ComfyUI startup check (imports every node, registers every route, exits before binding)"
+base=$(mktemp -d)
+# /start.sh creates these on every start; the Manager fails without custom_nodes.
+mkdir -p "$base"/{custom_nodes,input,output,user}
+cd /opt/ComfyUI
+# shellcheck disable=SC2086  # COMFYUI_IMAGE_ARGS is a space-separated word list
+if ! out=$(python main.py --quick-test-for-ci --cpu --base-directory "$base" $COMFYUI_IMAGE_ARGS 2>&1); then
+    echo "$out"
+    echo "FAIL: ComfyUI did not start"
+    exit 1
+fi
+echo "$out"
+if grep -q "IMPORT FAILED" <<<"$out"; then
+    echo "FAIL: a node pack failed to import"
+    exit 1
+fi
+rm -rf "$base"
+echo "== smoke test passed ($flavor)"

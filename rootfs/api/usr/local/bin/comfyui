@@ -1,0 +1,10 @@
+#!/bin/bash
+# Run ComfyUI with the image's standard arguments; extra arguments are passed through.
+#   COMFYUI_LISTEN, COMFYUI_PORT  where it listens (api: 0.0.0.0:8188, ui: 127.0.0.1:18188 behind Caddy)
+#   COMFYUI_BASE                  --base-directory: models, custom_nodes, input, output, user
+#   COMFYUI_IMAGE_ARGS            set by the image (api: --front-end-root, ui: --enable-manager)
+#   COMFYUI_ARGS                  yours, space separated (vast.ai drops env values that contain ';')
+cd "$COMFYUI_DIR" || exit 1
+# shellcheck disable=SC2086  # the two *_ARGS variables are space-separated word lists
+exec python main.py --listen "$COMFYUI_LISTEN" --port "$COMFYUI_PORT" --base-directory "$COMFYUI_BASE" \
+    $COMFYUI_IMAGE_ARGS $COMFYUI_ARGS "$@"

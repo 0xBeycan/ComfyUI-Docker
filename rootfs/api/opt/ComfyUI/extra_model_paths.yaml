@@ -1,0 +1,7 @@
+# ComfyUI loads this file from its own directory. It adds the node packs baked into the image
+# (/opt/ComfyUI/custom_nodes) next to the ones under --base-directory (/workspace/ComfyUI/custom_nodes),
+# where nodes installed by hand or by the Manager go. Models, input, output and user data live under
+# --base-directory too, so nothing here points at them.
+comfyui_docker_image:
+  base_path: /opt/ComfyUI
+  custom_nodes: custom_nodes

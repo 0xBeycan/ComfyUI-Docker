@@ -1,0 +1,28 @@
+# FileBrowser Quantum (v2 config keys). It listens on 127.0.0.1 only; Caddy on :8080 does the auth,
+# so FileBrowser's own login is off. Uploads go in 10 MB chunks by default, under the body-size cap
+# of RunPod's Cloudflare proxy.
+server:
+  cacheDir: /tmp/filebrowser
+  database:
+    path: /workspace/.filebrowser/filebrowser.sqlite
+  sources:
+    - path: /workspace
+      config:
+        defaultEnabled: true
+        rules:
+          # Visible but not indexed: package caches hold huge numbers of small files.
+          - folderPath: /.cache
+            viewable: true
+auth:
+  methods:
+    noauth: true
+http:
+  listen: 127.0.0.1
+  port: 18080
+  disableWebDAV: true
+  trustProxyHeaders: true
+  trustedProxies:
+    - 127.0.0.1
+userDefaults:
+  ui:
+    darkMode: true

@@ -1,0 +1,56 @@
+# Basic auth in front of the three UI services, which listen on 127.0.0.1 only.
+# UI_USER and UI_PASSWORD_HASH (argon2id) come from /start.d/50-ui.sh. The Caddyfile basic_auth
+# caches password checks, so the hash is not recomputed on every request.
+#
+# A browser re-sends cached basic-auth credentials to any site that calls these ports, and the file
+# manager runs without its own login. So requests that come from another site are refused, except
+# top-level page loads (RunPod's Connect link, vast's Open button). Over HTTPS (RunPod) browsers
+# send Sec-Fetch-Site; over plain HTTP (vast) they do not, and the Origin header is checked instead.
+{
+	admin off
+	auto_https off
+	persist_config off
+}
+
+(protected) {
+	basic_auth argon2id {
+		{$UI_USER} {$UI_PASSWORD_HASH}
+	}
+
+	@navigation {
+		method GET HEAD
+		header Sec-Fetch-Mode navigate
+	}
+	# ComfyUI refuses every cross-site request, page loads included.
+	request_header @navigation -Sec-Fetch-Site
+
+	@foreign_fetch {
+		header_regexp Sec-Fetch-Site ^(cross-site|same-site)$
+	}
+	respond @foreign_fetch "cross-site request refused" 403
+
+	@foreign_origin {
+		not header Sec-Fetch-Site *
+		header Origin *
+		expression `{http.request.header.Origin} != "http://" + {http.request.hostport} && {http.request.header.Origin} != "https://" + {http.request.hostport}`
+	}
+	respond @foreign_origin "cross-origin request refused" 403
+}
+
+# ComfyUI
+:8188 {
+	import protected
+	reverse_proxy 127.0.0.1:18188
+}
+
+# FileBrowser Quantum
+:8080 {
+	import protected
+	reverse_proxy 127.0.0.1:18080
+}
+
+# Jupyter Notebook: /terminals/1, /terminals/2, ...
+:8888 {
+	import protected
+	reverse_proxy 127.0.0.1:18888
+}

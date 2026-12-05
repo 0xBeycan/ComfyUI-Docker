@@ -1,0 +1,4 @@
+ignored:
+  # Ubuntu replaces package versions in its archive; exact apt pins would break the build when it does.
+  # The base image tag and every non-apt component are pinned in docker-bake.hcl.
+  - DL3008

@@ -1,0 +1,147 @@
+#!/opt/venv/bin/python
+"""Install ComfyUI node packs from the Comfy Registry into the image, or update them.
+
+    node-install ID[==VERSION] ...     install; ID alone = latest release, ID==VERSION = pinned
+    node-install --update              move unpinned packs to their latest release
+    node-install --update-pinned       move pinned packs to their latest release (to try it)
+
+A pack goes to <dir>/<ID> (default $COMFYUI_DIR/custom_nodes, the same layout ComfyUI-Manager uses).
+Its requirements.txt is installed with uv into the active venv (UV_CONSTRAINT keeps torch), then its
+install.py runs with this Python. The installed version and whether it was pinned are recorded in
+<pack>/.node-install.json; a pinned pack moved by --update-pinned keeps its pinned mark. Install mode
+exits non-zero on any failure; update modes only warn and keep the installed version, so a pod still
+starts when the registry cannot be reached.
+"""
+
+import argparse
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import urllib.parse
+import urllib.request
+import zipfile
+
+REGISTRY = "https://api.comfy.org"
+RECORD = ".node-install.json"
+
+
+def say(line):
+    print(f"[node-install] {line}", flush=True)
+
+
+def resolve(node_id, version=None):
+    """-> (version, download URL) of a release; the latest when version is None."""
+    url = f"{REGISTRY}/nodes/{urllib.parse.quote(node_id)}/install"
+    if version:
+        url += "?version=" + urllib.parse.quote(version)
+    with urllib.request.urlopen(url, timeout=30) as response:
+        info = json.load(response)
+    if not info.get("downloadUrl") or not info.get("version"):
+        raise RuntimeError(f"{node_id}{'==' + version if version else ''}: not found in the Comfy Registry")
+    return info["version"], info["downloadUrl"]
+
+
+def extract(archive, target):
+    """Unpack the registry zip into target; -> the extracted paths (Manager's .tracking format)."""
+    with zipfile.ZipFile(archive) as zf:
+        names = zf.namelist()
+        for name in names:
+            path = os.path.realpath(os.path.join(target, name))
+            if not path.startswith(os.path.realpath(target) + os.sep):
+                raise RuntimeError(f"unsafe path in archive: {name}")
+        zf.extractall(target)
+    return names
+
+
+def install(node_id, version, pinned, nodes_dir):
+    version, url = resolve(node_id, version)
+    final = os.path.join(nodes_dir, node_id)
+    staging = tempfile.mkdtemp(prefix=f".{node_id}-", dir=nodes_dir)
+    try:
+        archive = os.path.join(staging, "node.zip")
+        say(f"{node_id} {version}: downloading")
+        with urllib.request.urlopen(url, timeout=60) as response, open(archive, "wb") as f:
+            shutil.copyfileobj(response, f)
+        pack = os.path.join(staging, "pack")
+        os.mkdir(pack)
+        extracted = extract(archive, pack)
+        requirements = os.path.join(pack, "requirements.txt")
+        if os.path.isfile(requirements):
+            say(f"{node_id} {version}: installing requirements.txt")
+            subprocess.run(["uv", "pip", "install", "--python", sys.executable, "-r", requirements], check=True)
+        with open(os.path.join(pack, ".tracking"), "w", encoding="utf-8") as f:
+            f.write("\n".join(extracted))
+        # Until install.py succeeds the pack keeps its previous record (none on a first install),
+        # so a failed update is tried again on the next start.
+        old_record = os.path.join(final, RECORD)
+        if os.path.isfile(old_record):
+            shutil.copy(old_record, os.path.join(pack, RECORD))
+        if os.path.exists(final):
+            shutil.rmtree(final)
+        os.rename(pack, final)
+    finally:
+        shutil.rmtree(staging, ignore_errors=True)
+    installer = os.path.join(final, "install.py")
+    if os.path.isfile(installer):
+        say(f"{node_id} {version}: running install.py")
+        subprocess.run([sys.executable, installer], cwd=final, check=True)
+    with open(os.path.join(final, RECORD), "w", encoding="utf-8") as f:
+        json.dump({"id": node_id, "version": version, "pinned": pinned}, f)
+    say(f"{node_id} {version}: installed")
+    return version
+
+
+def installed(nodes_dir):
+    """-> the records of every pack this script installed under nodes_dir."""
+    records = []
+    for name in sorted(os.listdir(nodes_dir)):
+        path = os.path.join(nodes_dir, name, RECORD)
+        if os.path.isfile(path):
+            with open(path, encoding="utf-8") as f:
+                records.append(json.load(f))
+    return records
+
+
+def update(nodes_dir, unpinned, pinned):
+    for record in installed(nodes_dir):
+        node_id, current = record["id"], record["version"]
+        if not (pinned if record["pinned"] else unpinned):
+            continue
+        try:
+            latest, _ = resolve(node_id)
+            if latest == current:
+                say(f"{node_id} {current}: up to date")
+                continue
+            say(f"{node_id}: {current} -> {latest}")
+            install(node_id, latest, record["pinned"], nodes_dir)
+        except (OSError, RuntimeError, ValueError, subprocess.CalledProcessError, zipfile.BadZipFile) as e:
+            # a pod must still start: keep the installed version
+            say(f"WARNING: {node_id}: update to the latest release failed ({type(e).__name__}: {e}); "
+                f"its record stays at {current}, so the next start tries again")
+    return 0
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser.add_argument("specs", nargs="*", metavar="ID[==VERSION]")
+    parser.add_argument("--update", action="store_true", help="move unpinned packs to their latest release")
+    parser.add_argument("--update-pinned", action="store_true", help="move pinned packs to their latest release")
+    parser.add_argument("--dir", default=os.path.join(os.environ.get("COMFYUI_DIR", "/opt/ComfyUI"), "custom_nodes"))
+    args = parser.parse_args()
+    updating = args.update or args.update_pinned
+    if updating == bool(args.specs):
+        parser.error("give either ID[==VERSION] arguments or --update / --update-pinned")
+    os.makedirs(args.dir, exist_ok=True)
+    if updating:
+        return update(args.dir, args.update, args.update_pinned)
+    for spec in args.specs:
+        node_id, _, version = spec.partition("==")
+        install(node_id, version or None, bool(version), args.dir)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

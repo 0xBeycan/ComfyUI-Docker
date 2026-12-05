@@ -1,0 +1,166 @@
+# syntax=docker/dockerfile:1
+# Two images from one file: api (ComfyUI core, API only) and ui (FROM api, plus the frontend, Manager,
+# a file manager and web terminals). Versions come from docker-bake.hcl; build with `docker buildx bake`.
+# Layers go from the heaviest and most stable (OS, Python, torch) to the most frequently changed.
+
+ARG UBUNTU_IMAGE
+
+# ---------------------------------------------------------------------------------------------------
+FROM ${UBUNTU_IMAGE} AS base
+
+# Each ARG sits right above the first step that uses it, so a version bump rebuilds from there down.
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+
+# gcc and libc6-dev: Triton compiles its launcher at runtime. libgl1 and libglib2.0-0t64: opencv-python.
+# The rest is what an SSH session on a dev pod needs.
+RUN apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+        ca-certificates curl git openssh-server \
+        gcc libc6-dev \
+        libgl1 libglib2.0-0t64 \
+        ffmpeg rsync tmux less nano htop unzip \
+    && rm -rf /var/lib/apt/lists/* \
+    && rm -f /etc/ssh/ssh_host_* \
+    && mkdir -p /run/sshd
+
+# uv: the release tarball from GitHub, pinned by sha256.
+ARG UV_VERSION
+ARG UV_SHA256
+RUN curl -fsSL -o /tmp/uv.tar.gz \
+        "https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/uv-x86_64-unknown-linux-gnu.tar.gz" \
+    && echo "${UV_SHA256}  /tmp/uv.tar.gz" | sha256sum -c - \
+    && tar -xzf /tmp/uv.tar.gz -C /usr/local/bin --strip-components=1 \
+        uv-x86_64-unknown-linux-gnu/uv uv-x86_64-unknown-linux-gnu/uvx \
+    && rm /tmp/uv.tar.gz
+
+# The image does not start FROM nvidia/cuda: the torch CUDA wheels bring the CUDA runtime, and the
+# host driver comes in through the NVIDIA container runtime, which reads these two variables.
+ENV LANG=C.UTF-8 \
+    LC_ALL=C.UTF-8 \
+    PYTHONUNBUFFERED=1 \
+    NVIDIA_VISIBLE_DEVICES=all \
+    NVIDIA_DRIVER_CAPABILITIES=compute,utility,video \
+    UV_PYTHON_INSTALL_DIR=/opt/uv/python \
+    UV_LINK_MODE=copy \
+    VIRTUAL_ENV=/opt/venv \
+    PATH=/opt/venv/bin:$PATH
+
+# One venv for ComfyUI, its requirements and every node pack. --seed adds pip for node packs that
+# call `python -m pip` themselves.
+ARG PYTHON_VERSION
+RUN --mount=type=cache,target=/root/.cache/uv \
+    UV_CACHE_DIR=/root/.cache/uv uv python install "${PYTHON_VERSION}" \
+    && UV_CACHE_DIR=/root/.cache/uv uv venv --seed --python "${PYTHON_VERSION}" /opt/venv
+
+ARG TORCH_VERSION
+ARG TORCHVISION_VERSION
+ARG TORCH_CUDA
+RUN --mount=type=cache,target=/root/.cache/uv \
+    UV_CACHE_DIR=/root/.cache/uv uv pip install --compile-bytecode \
+        --index "https://download.pytorch.org/whl/${TORCH_CUDA}" \
+        "torch==${TORCH_VERSION}+${TORCH_CUDA}" "torchvision==${TORCHVISION_VERSION}+${TORCH_CUDA}"
+
+# Every later install, at build time or at runtime, by uv or pip, keeps this torch, and this uv
+# (a package that depends on uv, such as the Manager, would otherwise put another one on PATH).
+RUN mkdir -p /etc/comfyui-docker \
+    && printf 'torch==%s\ntorchvision==%s\nuv==%s\n' "${TORCH_VERSION}+${TORCH_CUDA}" \
+        "${TORCHVISION_VERSION}+${TORCH_CUDA}" "${UV_VERSION}" > /etc/comfyui-docker/constraints.txt
+ENV UV_CONSTRAINT=/etc/comfyui-docker/constraints.txt \
+    PIP_CONSTRAINT=/etc/comfyui-docker/constraints.txt
+
+# ---------------------------------------------------------------------------------------------------
+FROM base AS api
+
+ARG COMFYUI_VERSION
+
+RUN git clone --depth 1 --branch "${COMFYUI_VERSION}" https://github.com/Comfy-Org/ComfyUI.git /opt/ComfyUI
+
+# The three frontend packages stay out: ComfyUI starts without them when --front-end-root names an
+# existing directory (/opt/comfyui-no-frontend, empty on purpose: everything in it is served over HTTP).
+RUN --mount=type=cache,target=/root/.cache/uv \
+    grep -v -E '^comfyui-(frontend-package|workflow-templates|embedded-docs)\b' /opt/ComfyUI/requirements.txt \
+        > /tmp/requirements-api.txt \
+    && UV_CACHE_DIR=/root/.cache/uv uv pip install --compile-bytecode -r /tmp/requirements-api.txt \
+    && rm /tmp/requirements-api.txt \
+    && mkdir -p /opt/comfyui-no-frontend
+
+COPY rootfs/api/usr/local/bin/node-install /usr/local/bin/node-install
+
+# Our node packs, at their latest Comfy Registry release (NODES_REFRESH changes to refresh this layer).
+ARG NODES_REFRESH
+RUN --mount=type=cache,target=/root/.cache/uv \
+    echo "nodes refresh: ${NODES_REFRESH}" \
+    && UV_CACHE_DIR=/root/.cache/uv node-install comfyui-bcnodes comfyui-bcvideonodes comfyui-convrot-controlnet
+
+COPY rootfs/api/ /
+
+ENV COMFYUI_DIR=/opt/ComfyUI \
+    COMFYUI_BASE=/workspace/ComfyUI \
+    COMFYUI_LISTEN=0.0.0.0 \
+    COMFYUI_PORT=8188 \
+    COMFYUI_IMAGE_ARGS="--front-end-root /opt/comfyui-no-frontend" \
+    COMFYUI_ARGS="" \
+    NODES_AUTO_UPDATE=1 \
+    PINNED_LATEST=0
+
+WORKDIR /workspace
+ENTRYPOINT ["/start.sh"]
+
+# ---------------------------------------------------------------------------------------------------
+FROM api AS ui
+
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+
+# The frontend packages at the versions this ComfyUI release pins, and the Manager it pins.
+RUN --mount=type=cache,target=/root/.cache/uv \
+    grep -E '^comfyui-(frontend-package|workflow-templates|embedded-docs)\b' /opt/ComfyUI/requirements.txt \
+        > /tmp/requirements-ui.txt \
+    && UV_CACHE_DIR=/root/.cache/uv uv pip install --compile-bytecode \
+        -r /tmp/requirements-ui.txt -r /opt/ComfyUI/manager_requirements.txt \
+    && rm /tmp/requirements-ui.txt
+
+ARG RESOLUTION_MASTER_VERSION
+RUN --mount=type=cache,target=/root/.cache/uv \
+    UV_CACHE_DIR=/root/.cache/uv node-install "Comfyui-Resolution-Master==${RESOLUTION_MASTER_VERSION}"
+
+# File manager: FileBrowser Quantum, static binary pinned by sha256.
+ARG FILEBROWSER_VERSION
+ARG FILEBROWSER_SHA256
+RUN curl -fsSL -o /usr/local/bin/filebrowser \
+        "https://github.com/gtsteffaniak/filebrowser/releases/download/${FILEBROWSER_VERSION}/linux-amd64-filebrowser" \
+    && echo "${FILEBROWSER_SHA256}  /usr/local/bin/filebrowser" | sha256sum -c - \
+    && chmod 755 /usr/local/bin/filebrowser
+
+# Caddy: basic auth in front of ComfyUI, the file manager and Jupyter.
+ARG CADDY_VERSION
+ARG CADDY_SHA512
+RUN curl -fsSL -o /tmp/caddy.tar.gz \
+        "https://github.com/caddyserver/caddy/releases/download/v${CADDY_VERSION}/caddy_${CADDY_VERSION}_linux_amd64.tar.gz" \
+    && echo "${CADDY_SHA512}  /tmp/caddy.tar.gz" | sha512sum -c - \
+    && tar -xzf /tmp/caddy.tar.gz -C /usr/local/bin caddy \
+    && rm /tmp/caddy.tar.gz
+
+# Web terminals: Jupyter Notebook 7 (/terminals/<name>) in its own venv, apart from ComfyUI's.
+ARG PYTHON_VERSION
+ARG NOTEBOOK_VERSION
+RUN --mount=type=cache,target=/root/.cache/uv \
+    UV_CACHE_DIR=/root/.cache/uv uv venv --python "${PYTHON_VERSION}" /opt/jupyter \
+    && UV_CACHE_DIR=/root/.cache/uv uv pip install --compile-bytecode --python /opt/jupyter/bin/python \
+        "notebook==${NOTEBOOK_VERSION}"
+
+COPY rootfs/ui/ /
+
+ENV COMFYUI_LISTEN=127.0.0.1 \
+    COMFYUI_PORT=18188 \
+    COMFYUI_IMAGE_ARGS="--enable-manager"
+
+# ---------------------------------------------------------------------------------------------------
+# Smoke tests, never pushed: ComfyUI's own startup check (imports every node, registers every route,
+# exits before binding the port) on CPU, plus the image's own checks.
+FROM api AS api-test
+COPY tests/smoke.sh /tmp/smoke.sh
+RUN bash /tmp/smoke.sh api
+
+FROM ui AS ui-test
+COPY tests/smoke.sh /tmp/smoke.sh
+RUN bash /tmp/smoke.sh ui

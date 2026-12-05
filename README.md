@@ -1,0 +1,111 @@
+# ComfyUI-Docker
+
+Two ComfyUI images that run unchanged on RunPod and vast.ai, and are meant as base images for others.
+
+| Image | What is in it |
+|---|---|
+| `beycanai/comfyui:api-*` | ComfyUI core, API only (no frontend, no Manager), with [ComfyUI-BCNodes](https://github.com/0xBeycan/ComfyUI-BCNodes), [ComfyUI-BCVideoNodes](https://github.com/0xBeycan/ComfyUI-BCVideoNodes) and [ComfyUI-ConvRot-ControlNet](https://github.com/0xBeycan/ComfyUI-ConvRot-ControlNet). SSH. |
+| `beycanai/comfyui:ui-*` | `FROM` the API image, plus the ComfyUI frontend, ComfyUI-Manager, [Resolution Master](https://github.com/Azornes/Comfyui-Resolution-Master), a file manager ([FileBrowser Quantum](https://github.com/gtsteffaniak/filebrowser)) and web terminals ([Jupyter Notebook](https://github.com/jupyter/notebook)), behind one password. |
+
+Tags: `<api|ui>-<image version>-comfyui<version>-py<python minor>-torch<version>-<cuda>`, for example
+`api-1.0.0-comfyui0.47.0-py3.14-torch2.15.0-cu134`. There is no `latest`: RunPod caches images per host, so a
+moving tag goes stale. Pin an exact tag.
+
+## Stack
+
+Every version is pinned in [`docker-bake.hcl`](docker-bake.hcl).
+
+- `ubuntu:24.04`, not `nvidia/cuda`: the torch CUDA wheels bring the CUDA runtime, and the host driver
+  comes in through the NVIDIA container runtime.
+- Python 3.14 (uv-managed) in one venv, `/opt/venv`.
+- torch and torchvision on CUDA 13.x. Hosts need an NVIDIA driver of 580 or newer and a Turing or newer
+  GPU. A constraint file (`UV_CONSTRAINT`, `PIP_CONSTRAINT`) keeps every later install on this torch.
+- ComfyUI at a pinned release tag, in `/opt/ComfyUI`.
+- linux/amd64 only.
+
+## Layout
+
+| Path | What |
+|---|---|
+| `/opt/ComfyUI` | ComfyUI code |
+| `/opt/ComfyUI/custom_nodes` | node packs baked into the image |
+| `/workspace/ComfyUI` | ComfyUI's `--base-directory`: `models`, `custom_nodes` (yours and the Manager's), `input`, `output`, `user` |
+| `/workspace/.cache` | uv, pip and Hugging Face caches |
+| `/var/log/comfyui.log` | ComfyUI log (also on the container log) |
+
+Mount the volume on `/workspace`. RunPod does that by default. vast.ai mounts nothing by default: the
+image creates `/workspace` on the container disk.
+
+## Environment
+
+| Variable | Default | What |
+|---|---|---|
+| `PUBLIC_KEY`, `SSH_PUBLIC_KEY` | set by RunPod / vast.ai | SSH public keys; key-only root login on port 22. sshd always runs, so keys added later (RunPod org pods sync them a minute after start) work too. |
+| `NODES_AUTO_UPDATE` | `1` | At start, move unpinned node packs (ours) to their latest Comfy Registry release. Set `0` to keep the baked versions. |
+| `PINNED_LATEST` | `0` | At start, also move pinned packs (UI: Resolution Master) and the Manager to their latest release, to try them before a pin is bumped. |
+| `OMP_NUM_THREADS` | the container's CPU quota | Set by `/start.sh` when unset. Rented containers show every host core while their CPU quota is smaller, and an oversubscribed OpenMP pool makes CPU-side work (such as sampler noise) far slower. |
+| `COMFYUI_ARGS` | empty | Extra ComfyUI arguments, space separated. vast.ai drops env values that contain `;`. |
+| `UI_PASSWORD` | none | UI image: the password, 12 or more characters. Without it ComfyUI, files and terminals are not exposed. |
+| `UI_USER` | `admin` | UI image: the user name. |
+| `UV_CACHE_DIR`, `PIP_CACHE_DIR`, `HF_HOME` | `/workspace/.cache/...` | Set by `/start.sh` at runtime only, so a child image's build never writes caches into `/workspace`. |
+
+## Ports
+
+| Port | Image | What |
+|---|---|---|
+| 22/tcp | both | SSH |
+| 8188 | API | ComfyUI on 0.0.0.0, no auth. Do not expose it publicly: reach it over SSH (`ssh -L 8188:localhost:8188 ...`). |
+| 8188 | UI | ComfyUI, behind basic auth |
+| 8080 | UI | file manager, behind basic auth |
+| 8888 | UI | Jupyter: `/terminals/1`, `/terminals/2`, ... open a named terminal that survives a closed tab |
+
+The image declares no `EXPOSE`: vast.ai publishes every exposed port as plain HTTP. Ports belong in the
+template.
+
+## Templates
+
+**RunPod**: image `beycanai/comfyui:<tag>`; ports `22/tcp` (API), plus `8188/http, 8080/http, 8888/http`
+(UI); `UI_PASSWORD` from a RunPod secret; allowed CUDA versions 13.0 and newer.
+
+**vast.ai**: launch mode *Entrypoint* (args), so the image's own entrypoint, SSH and services run (the SSH
+and Jupyter launch modes replace the entrypoint); Docker options `-p 22:22` (API), plus
+`-p 8188:8188 -p 8080:8080 -p 8888:8888 -e OPEN_BUTTON_PORT=8188` (UI); search filters
+`cuda_max_good>=13.0 gpu_arch=nvidia cpu_arch=amd64` and hosts with direct ports. vast.ai serves the
+mapped ports as plain HTTP.
+
+## Building on these images
+
+```dockerfile
+FROM beycanai/comfyui:api-1.0.0-comfyui0.47.0-py3.14-torch2.15.0-cu134
+
+# Node packs from the Comfy Registry. ID==VERSION pins a pack; a bare ID takes the latest release.
+RUN node-install my-node-pack==1.2.3
+
+# Python packages go into the same venv; the constraint file keeps torch.
+RUN uv pip install my-package
+
+# Start hooks: /start.d/*.sh run in order, each in its own bash, before ComfyUI starts.
+COPY 60-my-service.sh /start.d/
+
+# An app image should not follow new node releases on its own.
+ENV NODES_AUTO_UPDATE=0
+```
+
+- **Entrypoint**: `/start.sh` sets up SSH, the environment for SSH sessions, `/workspace`, node updates,
+  the Python requirements of node packs on the volume (RunPod clears the container disk, and with it
+  `/opt/venv`, on every stop) and the hooks, then runs ComfyUI and restarts it when it exits. With a command (a child image's `CMD`,
+  or `docker run IMAGE cmd ...`) it runs that command instead of ComfyUI; `comfyui` starts ComfyUI with the
+  image's arguments, so a serverless handler can run `comfyui &` itself.
+- **Hooks**: a hook that starts a long-running service must background it. A failing hook is logged and
+  the start goes on.
+- **ComfyUI arguments**: `COMFYUI_IMAGE_ARGS` belongs to the image (API: `--front-end-root` on an empty
+  directory, because ComfyUI exits without its frontend package otherwise; UI: `--enable-manager`).
+  `COMFYUI_ARGS` is yours.
+
+## Development
+
+See [CLAUDE.md](CLAUDE.md).
+
+## License
+
+MIT. Each bundled component keeps its own license.
