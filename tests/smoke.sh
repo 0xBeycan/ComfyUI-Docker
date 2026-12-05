@@ -39,12 +39,19 @@ if [[ $flavor == ui ]]; then
         caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
     /opt/jupyter/bin/jupyter-notebook --version
     bash -n /start.d/50-ui.sh
+    echo "== xterm.js for the bottom panel's terminals, with no *.js name (ComfyUI would import it)"
+    vendor=/opt/comfyui_docker/web/vendor
+    test -f "$vendor/xterm/lib/xterm.mjs"
+    test -f "$vendor/xterm/css/xterm.css"
+    test -f "$vendor/xterm-addon-fit/lib/addon-fit.mjs"
+    test -z "$(find "$vendor" -name '*.js')"
 fi
 
 echo "== the image's own pack is a link (ComfyUI-Manager leaves linked packs alone)"
 test -L /opt/ComfyUI/custom_nodes/comfyui_docker
 test -f /opt/ComfyUI/custom_nodes/comfyui_docker/prestartup_script.py
 test -f /opt/ComfyUI/custom_nodes/comfyui_docker/web/links.js
+test -f /opt/ComfyUI/custom_nodes/comfyui_docker/web/terminal.js
 
 echo "== ComfyUI startup check (imports every node, registers every route, exits before binding)"
 base=$(mktemp -d)

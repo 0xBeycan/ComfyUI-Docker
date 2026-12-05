@@ -39,12 +39,14 @@ fi
 mkdir -p /workspace/.filebrowser /tmp/filebrowser
 nohup filebrowser -c /etc/filebrowser/config.yaml >>/var/log/filebrowser.log 2>&1 &
 
-# RunPod's proxy hands Jupyter an internal Host, so its origin check needs the pod's public origin.
+# RunPod's proxy hands Jupyter an internal Host, so its origin check needs the pod's public origins: the
+# terminal pages' (8888) and ComfyUI's bottom panel's (8188). One pattern, as allow_origin (one origin)
+# would switch any pattern off.
 # Language servers off: Jupyter serves terminals only.
 # A command started with & in a script ignores SIGINT and SIGQUIT, and the terminals' shells would
 # inherit that (Ctrl+C would do nothing): env puts both back to their defaults.
 origin=()
-[[ -n ${RUNPOD_POD_ID:-} ]] && origin=(--ServerApp.allow_origin="https://${RUNPOD_POD_ID}-8888.proxy.runpod.net")
+[[ -n ${RUNPOD_POD_ID:-} ]] && origin=(--ServerApp.allow_origin_pat="https://${RUNPOD_POD_ID}-(8188|8888)\.proxy\.runpod\.net")
 nohup env --default-signal=INT,QUIT /opt/jupyter/bin/jupyter-notebook --no-browser --allow-root "${origin[@]}" \
     --ServerApp.ip=127.0.0.1 --ServerApp.port=18888 --ServerApp.allow_remote_access=True \
     --ServerApp.trust_xheaders=True --ServerApp.root_dir=/workspace \

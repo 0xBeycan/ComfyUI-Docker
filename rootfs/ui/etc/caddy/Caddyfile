@@ -56,19 +56,40 @@
 		expression `{http.request.header.Origin} != "http://" + {http.request.hostport} && {http.request.header.Origin} != "https://" + {http.request.hostport}`
 	}
 	respond @foreign_origin "cross-origin request refused" 403
+
+	# Nor may another site frame these pages (ComfyUI's bottom panel and port 8888 hold a root shell): a
+	# frame's page load passes the checks above. The CSP comes as a header of its own next to a service's
+	# (browsers enforce each; Jupyter's has the same frame-ancestors). Neither RunPod's Connect menu nor
+	# vast.ai's Open button frames a port: both open a new tab.
+	header X-Frame-Options SAMEORIGIN
+	header Content-Security-Policy "frame-ancestors 'self'"
 }
 
 # ComfyUI. UI_FILES_URL and UI_TERMINAL_URL (from /start.d/50-ui.sh) are the public addresses the
 # frontend's File manager and Terminal buttons open with the link token (/opt/comfyui_docker/web/links.js).
+# The bottom panel's terminals (/opt/comfyui_docker/web/terminal.js) reach Jupyter's terminal API, and
+# only that, under /comfyui-docker/jupyter on this address. Each handle imports protected itself: handle
+# runs before respond, so a site-level import would not refuse cross-site requests to the handled paths.
 :8188 {
-	import protected
-	header /comfyui-docker/links Content-Type application/json
-	respond /comfyui-docker/links `{"files": "{$UI_FILES_URL}", "terminal": "{$UI_TERMINAL_URL}", "token": "{$UI_LINK_TOKEN}"}` 200
-	# Caddy starts before ComfyUI: a request in that window (a page load, vast.ai's Open-button probe)
-	# waits for ComfyUI instead of failing with 502.
-	reverse_proxy 127.0.0.1:18188 {
-		lb_try_duration 60s
-		lb_try_interval 500ms
+	@terminals path /comfyui-docker/jupyter/api/terminals /comfyui-docker/jupyter/api/terminals/* /comfyui-docker/jupyter/terminals/websocket/*
+	handle @terminals {
+		import protected
+		uri strip_prefix /comfyui-docker/jupyter
+		reverse_proxy 127.0.0.1:18888
+	}
+	handle {
+		import protected
+		header /comfyui-docker/links Content-Type application/json
+		respond /comfyui-docker/links `{"files": "{$UI_FILES_URL}", "terminal": "{$UI_TERMINAL_URL}", "token": "{$UI_LINK_TOKEN}"}` 200
+		# ComfyUI marks only .js and .css no-store; without this, browsers would keep xterm.js's .mjs files
+		# across an image update by their Last-Modified date. no-cache revalidates them by ETag.
+		header /extensions/comfyui_docker/vendor/* ?Cache-Control no-cache
+		# Caddy starts before ComfyUI: a request in that window (a page load, vast.ai's Open-button probe)
+		# waits for ComfyUI instead of failing with 502.
+		reverse_proxy 127.0.0.1:18188 {
+			lb_try_duration 60s
+			lb_try_interval 500ms
+		}
 	}
 }
 

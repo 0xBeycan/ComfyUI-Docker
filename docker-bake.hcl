@@ -74,6 +74,24 @@ variable "NOTEBOOK_VERSION" {
   default = "7.6.6"
 }
 
+# xterm.js and its fit addon (the bottom panel's terminals): npm tarballs, sha512 in hex (the registry's
+# dist.integrity is the same digest in base64). One monorepo release: bump both together.
+variable "XTERM_VERSION" {
+  default = "6.0.0"
+}
+
+variable "XTERM_SHA512" {
+  default = "4d0c037501adc300edfb67202832e7d0845a4b162ed6d4948e029aad20e450cd193624915c5a63c44b2f73f66073992ae68989f95d1af3f908336583dec30e62"
+}
+
+variable "XTERM_ADDON_FIT_VERSION" {
+  default = "0.11.0"
+}
+
+variable "XTERM_ADDON_FIT_SHA512" {
+  default = "8d87204fac6d558867860c61dd08180e79cd3184dc7fc1256f1c45cd7d08668faf69b42a48f0230b7735c09aca079135f55c107a2f3d40289964ff3a0c23c5ee"
+}
+
 # Changing it rebuilds the node-pack layers only, so a build picks up our packs' latest releases.
 variable "NODES_REFRESH" {
   default = "0"
@@ -103,6 +121,10 @@ target "_common" {
     CADDY_VERSION             = CADDY_VERSION
     CADDY_SHA512              = CADDY_SHA512
     NOTEBOOK_VERSION          = NOTEBOOK_VERSION
+    XTERM_VERSION             = XTERM_VERSION
+    XTERM_SHA512              = XTERM_SHA512
+    XTERM_ADDON_FIT_VERSION   = XTERM_ADDON_FIT_VERSION
+    XTERM_ADDON_FIT_SHA512    = XTERM_ADDON_FIT_SHA512
     NODES_REFRESH             = NODES_REFRESH
     IMAGE_VERSION             = VERSION
   }

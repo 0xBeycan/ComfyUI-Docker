@@ -5,7 +5,7 @@ Two ComfyUI images that run unchanged on RunPod and vast.ai, and are meant as ba
 | Image | What is in it |
 |---|---|
 | `beycanai/comfyui:api-*` | ComfyUI core, API only (no frontend, no Manager), with [ComfyUI-BCNodes](https://github.com/0xBeycan/ComfyUI-BCNodes), [ComfyUI-BCVideoNodes](https://github.com/0xBeycan/ComfyUI-BCVideoNodes) and [ComfyUI-ConvRot-ControlNet](https://github.com/0xBeycan/ComfyUI-ConvRot-ControlNet). SSH. |
-| `beycanai/comfyui:ui-*` | `FROM` the API image, plus the ComfyUI frontend, ComfyUI-Manager, [Resolution Master](https://github.com/Azornes/Comfyui-Resolution-Master), a file manager ([FileBrowser Quantum](https://github.com/gtsteffaniak/filebrowser)) and web terminals ([Jupyter Notebook](https://github.com/jupyter/notebook)), behind one password. |
+| `beycanai/comfyui:ui-*` | `FROM` the API image, plus the ComfyUI frontend, ComfyUI-Manager, [Resolution Master](https://github.com/Azornes/Comfyui-Resolution-Master), a file manager ([FileBrowser Quantum](https://github.com/gtsteffaniak/filebrowser)) and web terminals ([Jupyter Notebook](https://github.com/jupyter/notebook)), also in ComfyUI's bottom panel ([xterm.js](https://github.com/xtermjs/xterm.js)), behind one password. |
 
 Tags: `<api|ui>-<image version>-comfyui<version>-py<python minor>-torch<version>-<cuda>`, for example
 `api-1.0.0-comfyui0.47.0-py3.14-torch2.15.0-cu134`. There is no `latest`: RunPod caches images per host, so a
@@ -29,7 +29,7 @@ Every version is pinned in [`docker-bake.hcl`](docker-bake.hcl).
 |---|---|
 | `/opt/ComfyUI` | ComfyUI code |
 | `/opt/ComfyUI/custom_nodes` | node packs baked into the image |
-| `/opt/comfyui_docker` | the image's own pack (`COMFYUI_EXTRAS_ALLOW`; UI: the File manager and Terminal buttons), linked into `/opt/ComfyUI/custom_nodes`; ComfyUI-Manager leaves a linked pack alone |
+| `/opt/comfyui_docker` | the image's own pack (`COMFYUI_EXTRAS_ALLOW`; UI: the File manager and Terminal buttons, and the bottom panel's Terminal tab, with xterm.js and its fit addon in `web/vendor/`), linked into `/opt/ComfyUI/custom_nodes`; ComfyUI-Manager leaves a linked pack alone |
 | `/workspace/ComfyUI` | ComfyUI's `--base-directory`: `models`, `custom_nodes` (yours and the Manager's), `input`, `output`, `user` |
 | `/workspace/.cache` | uv, pip and Hugging Face caches |
 | `/var/log/comfyui.log` | ComfyUI log (also on the container log) |
@@ -60,7 +60,7 @@ image creates `/workspace` on the container disk.
 |---|---|---|
 | 22/tcp | both | SSH |
 | 8188 | API | ComfyUI on 0.0.0.0, no auth. Do not expose it publicly: reach it over SSH (`ssh -L 8188:localhost:8188 ...`). |
-| 8188 | UI | ComfyUI, behind basic auth or the link token (see `OPEN_BUTTON_TOKEN`). The action bar has File manager and Terminal buttons that open the other two services in a new tab, without a second login. |
+| 8188 | UI | ComfyUI, behind basic auth or the link token (see `OPEN_BUTTON_TOKEN`). The action bar has File manager and Terminal buttons that open the other two services in a new tab, without a second login. The bottom panel (the Console button) has a Terminal tab next to Logs, like VS Code's: a tab per shell, `+` opens one, the `x` on a tab ends its shell. Every key goes to the shell, except copy, paste and the browser's own keys. On macOS Cmd+C copies, Cmd+V pastes, Cmd+A selects the terminal's text, most other Cmd keys are ComfyUI's or the browser's (Cmd+S saves the workflow, Cmd+W closes the browser tab), and Ctrl+C and Ctrl+V go to the shell. Elsewhere Ctrl+C copies a selection and otherwise interrupts, Ctrl+V pastes, and Ctrl+W closes the browser tab. Each opening lists the same shells as port 8888, and they keep running when the panel closes or the page reloads. Only Jupyter's terminal API is reachable there (`/comfyui-docker/jupyter/api/terminals`, `/comfyui-docker/jupyter/terminals/websocket/<name>`). |
 | 8080 | UI | file manager, behind the same auth |
 | 8888 | UI | web terminals, behind the same auth: `/` opens `/terminals/1`; `/terminals/2`, `/terminals/3`, ... open more. A terminal survives a closed tab. `GET /api/status` answers without auth, for RunPod's readiness check. |
 
@@ -139,4 +139,5 @@ See [CLAUDE.md](CLAUDE.md).
 
 ## License
 
-MIT. Each bundled component keeps its own license.
+MIT. Each bundled component keeps its own license. xterm.js and its fit addon (MIT) ship unchanged, each
+with its LICENSE file, in `/opt/comfyui_docker/web/vendor/`.

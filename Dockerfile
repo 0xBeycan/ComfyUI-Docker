@@ -162,6 +162,26 @@ RUN --mount=type=cache,target=/root/.cache/uv \
     && UV_CACHE_DIR=/root/.cache/uv uv pip install --compile-bytecode --python /opt/jupyter/bin/python \
         "notebook==${NOTEBOOK_VERSION}"
 
+# xterm.js for the bottom panel's terminals (/opt/comfyui_docker/web/terminal.js): the npm tarballs,
+# pinned by sha512; only the ES modules, the stylesheet and the licences, unchanged. The .mjs names keep
+# them out of ComfyUI's /extensions list, which imports every *.js under a pack's web directory.
+# --touch: npm dates every file 1985, which browsers would take as a reason to cache them for years.
+ARG XTERM_VERSION
+ARG XTERM_SHA512
+ARG XTERM_ADDON_FIT_VERSION
+ARG XTERM_ADDON_FIT_SHA512
+RUN curl -fsSL -o /tmp/xterm.tgz "https://registry.npmjs.org/@xterm/xterm/-/xterm-${XTERM_VERSION}.tgz" \
+    && echo "${XTERM_SHA512}  /tmp/xterm.tgz" | sha512sum -c - \
+    && curl -fsSL -o /tmp/xterm-addon-fit.tgz \
+        "https://registry.npmjs.org/@xterm/addon-fit/-/addon-fit-${XTERM_ADDON_FIT_VERSION}.tgz" \
+    && echo "${XTERM_ADDON_FIT_SHA512}  /tmp/xterm-addon-fit.tgz" | sha512sum -c - \
+    && mkdir -p /opt/comfyui_docker/web/vendor/xterm /opt/comfyui_docker/web/vendor/xterm-addon-fit \
+    && tar -xzf /tmp/xterm.tgz -C /opt/comfyui_docker/web/vendor/xterm --strip-components=1 --touch \
+        package/lib/xterm.mjs package/css/xterm.css package/LICENSE \
+    && tar -xzf /tmp/xterm-addon-fit.tgz -C /opt/comfyui_docker/web/vendor/xterm-addon-fit \
+        --strip-components=1 --touch package/lib/addon-fit.mjs package/LICENSE \
+    && rm /tmp/xterm.tgz /tmp/xterm-addon-fit.tgz
+
 COPY rootfs/ui/ /
 
 ENV COMFYUI_LISTEN=127.0.0.1 \
