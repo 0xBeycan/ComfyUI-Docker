@@ -29,7 +29,7 @@ origin=()
 nohup /opt/jupyter/bin/jupyter-notebook --no-browser --allow-root "${origin[@]}" \
     --ServerApp.ip=127.0.0.1 --ServerApp.port=18888 --ServerApp.allow_remote_access=True \
     --ServerApp.trust_xheaders=True --ServerApp.root_dir=/workspace \
-    --IdentityProvider.token= \
+    --IdentityProvider.token= --JupyterNotebookApp.default_url=/terminals/1 \
     --ServerApp.terminado_settings='{"shell_command": ["/bin/bash"]}' \
     >>/var/log/jupyter.log 2>&1 &
 

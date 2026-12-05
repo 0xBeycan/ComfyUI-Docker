@@ -58,7 +58,7 @@ image creates `/workspace` on the container disk.
 | 8188 | API | ComfyUI on 0.0.0.0, no auth. Do not expose it publicly: reach it over SSH (`ssh -L 8188:localhost:8188 ...`). |
 | 8188 | UI | ComfyUI, behind basic auth |
 | 8080 | UI | file manager, behind basic auth |
-| 8888 | UI | Jupyter: `/terminals/1`, `/terminals/2`, ... open a named terminal that survives a closed tab |
+| 8888 | UI | web terminals: `/` opens `/terminals/1`; `/terminals/2`, `/terminals/3`, ... open more. A terminal survives a closed tab. |
 
 The image declares no `EXPOSE`: vast.ai publishes every exposed port as plain HTTP. Ports belong in the
 template.
