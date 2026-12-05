@@ -49,6 +49,7 @@ image creates `/workspace` on the container disk.
 | `COMFYUI_ARGS` | empty | Extra ComfyUI arguments, space separated. vast.ai drops env values that contain `;`. |
 | `UI_PASSWORD` | none | UI image: the password, 12 or more characters. Without it ComfyUI, files and terminals are not exposed. |
 | `UI_USER` | `admin` | UI image: the user name. |
+| `OPEN_BUTTON_TOKEN` | set by vast.ai | UI image: vast.ai's Open button opens ComfyUI with this token. A request with it passes without the password and gets a cookie that opens all three ports. The browser sends that cookie to every port on the instance's IP, other renters' services on the same machine included. Unset (RunPod), only the password works. |
 | `UV_CACHE_DIR`, `PIP_CACHE_DIR`, `HF_HOME`, `TORCHINDUCTOR_CACHE_DIR`, `TRITON_CACHE_DIR` | `/workspace/.cache/...` | Set by `/start.sh` at runtime when unset, so a child image's build never writes caches into `/workspace`. An app image that bakes warmed torch.compile / Triton caches sets the last two with `ENV` to its own writable path. Such a cache only hits on the same GPU model and the same torch / Triton / CUDA versions. |
 
 ## Ports
@@ -57,9 +58,9 @@ image creates `/workspace` on the container disk.
 |---|---|---|
 | 22/tcp | both | SSH |
 | 8188 | API | ComfyUI on 0.0.0.0, no auth. Do not expose it publicly: reach it over SSH (`ssh -L 8188:localhost:8188 ...`). |
-| 8188 | UI | ComfyUI, behind basic auth |
-| 8080 | UI | file manager, behind basic auth |
-| 8888 | UI | web terminals: `/` opens `/terminals/1`; `/terminals/2`, `/terminals/3`, ... open more. A terminal survives a closed tab. Only `GET /api/status` answers without the password, for RunPod's readiness check. |
+| 8188 | UI | ComfyUI, behind basic auth (on vast.ai also the Open button's token, see `OPEN_BUTTON_TOKEN`) |
+| 8080 | UI | file manager, behind the same auth |
+| 8888 | UI | web terminals, behind the same auth: `/` opens `/terminals/1`; `/terminals/2`, `/terminals/3`, ... open more. A terminal survives a closed tab. `GET /api/status` answers without auth, for RunPod's readiness check. |
 
 The image declares no `EXPOSE`: vast.ai publishes every exposed port as plain HTTP. Ports belong in the
 template.
@@ -70,7 +71,8 @@ template.
 (UI); `UI_PASSWORD` from a RunPod secret; allowed CUDA versions 13.0 and newer.
 
 **vast.ai**: launch mode *Entrypoint* (args), so the image's own entrypoint, SSH and services run (the SSH
-and Jupyter launch modes replace the entrypoint); Docker options `-p 22:22` (API), plus
+and Jupyter launch modes replace the entrypoint; with the CLI, end `vastai create instance` with `--args`,
+since without it the CLI picks SSH mode); Docker options `-p 22:22` (API), plus
 `-p 8188:8188 -p 8080:8080 -p 8888:8888 -e OPEN_BUTTON_PORT=8188` (UI); search filters
 `cuda_max_good>=13.0 gpu_arch=nvidia cpu_arch=amd64` and hosts with direct ports. vast.ai serves the
 mapped ports as plain HTTP.

@@ -33,6 +33,9 @@ if [[ $flavor == ui ]]; then
     caddy version
     UI_USER=admin UI_PASSWORD_HASH=$(printf 'smoke-test-password' | caddy hash-password) \
         caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+    # vast.ai sets OPEN_BUTTON_TOKEN: the token path of the Caddyfile must parse too.
+    UI_USER=admin UI_PASSWORD_HASH=$(printf 'smoke-test-password' | caddy hash-password) OPEN_BUTTON_TOKEN=smoke-test-token CONTAINER_ID=1 \
+        caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
     /opt/jupyter/bin/jupyter-notebook --version
     bash -n /start.d/50-ui.sh
 fi

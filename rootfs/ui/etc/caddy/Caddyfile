@@ -6,6 +6,15 @@
 # manager runs without its own login. So requests that come from another site are refused, except
 # top-level page loads (RunPod's Connect link, vast's Open button). Over HTTPS (RunPod) browsers
 # send Sec-Fetch-Site; over plain HTTP (vast) they do not, and the Origin header is checked instead.
+#
+# vast.ai's Open button opens http://<ip>:<port of 8188>/?token=<OPEN_BUTTON_TOKEN> and enables itself
+# only when that URL answers 200. A request with that token (the instance's own secret, which vast puts
+# in the container env) passes without the password and gets a cookie with it; the cookie lets the
+# browser into all three ports (cookies belong to the host, not the port). Without OPEN_BUTTON_TOKEN
+# (RunPod, docker run) the token path is off and only the password works.
+# The cookie name carries vast's CONTAINER_ID, so two instances on one host IP keep their own cookies.
+# Because cookies ignore the port, the browser also sends this one to every other port on that IP,
+# including other renters' services on the same machine (vast's own Instance Portal does the same).
 {
 	admin off
 	auto_https off
@@ -13,9 +22,12 @@
 }
 
 (protected) {
-	basic_auth argon2id {
+	@open_button_token expression `"{$OPEN_BUTTON_TOKEN}" != "" && {http.request.uri.query.token} == "{$OPEN_BUTTON_TOKEN}"`
+	@password_required not expression `"{$OPEN_BUTTON_TOKEN}" != "" && ({http.request.uri.query.token} == "{$OPEN_BUTTON_TOKEN}" || {http.request.cookie.comfyui_docker_auth_{$CONTAINER_ID}} == "{$OPEN_BUTTON_TOKEN}")`
+	basic_auth @password_required argon2id {
 		{$UI_USER} {$UI_PASSWORD_HASH}
 	}
+	header @open_button_token Set-Cookie "comfyui_docker_auth_{$CONTAINER_ID}={$OPEN_BUTTON_TOKEN}; Path=/; HttpOnly; SameSite=Lax"
 
 	@navigation {
 		method GET HEAD

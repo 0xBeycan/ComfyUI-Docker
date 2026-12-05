@@ -3,7 +3,8 @@
 #   - PINNED_LATEST=1 moves the Manager to its latest release (node packs are handled by /start.sh)
 #   - starts FileBrowser (127.0.0.1:18080), Jupyter (127.0.0.1:18888) and Caddy, which puts basic auth
 #     (user UI_USER, default admin; password UI_PASSWORD) in front of ComfyUI :8188, files :8080 and
-#     terminals :8888. Without a UI_PASSWORD of 12+ characters nothing is exposed; SSH still works.
+#     terminals :8888 (on vast.ai the Open button's token passes too, see the Caddyfile). Without a
+#     UI_PASSWORD of 12+ characters nothing is exposed; SSH still works.
 set -uo pipefail
 shopt -s nullglob
 
