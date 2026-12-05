@@ -49,9 +49,19 @@
 	reverse_proxy 127.0.0.1:18080
 }
 
-# Web terminals (Jupyter Notebook): / opens /terminals/1. Not on 8888: RunPod's console treats 8888
-# as Jupyter Lab and its readiness check cannot pass the basic auth.
-:8889 {
-	import protected
-	reverse_proxy 127.0.0.1:18888
+# Web terminals (Jupyter Notebook): / opens /terminals/1. RunPod's console checks Jupyter's readiness
+# with GET /api/status on port 8888 only, so that one path answers without the password (it returns
+# start time, last activity and connection counts; nothing can be changed through it).
+:8888 {
+	@status {
+		method GET
+		path /api/status
+	}
+	handle @status {
+		reverse_proxy 127.0.0.1:18888
+	}
+	handle {
+		import protected
+		reverse_proxy 127.0.0.1:18888
+	}
 }
