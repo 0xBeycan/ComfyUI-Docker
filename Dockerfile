@@ -97,8 +97,10 @@ COPY rootfs/api/ /
 # no reinstall or uninstall).
 # .hushlogin: Ubuntu's bash.bashrc runs `groups` for its sudo hint, which prints "cannot find name for
 # group ID ..." for the unnamed supplementary group the host gives the container.
+# The shell shortcuts (/etc/comfyui-docker/bashrc) load in every interactive bash, through bash.bashrc.
 RUN ln -s /opt/comfyui_docker /opt/ComfyUI/custom_nodes/comfyui_docker \
-    && touch /root/.hushlogin
+    && touch /root/.hushlogin \
+    && echo '[ -r /etc/comfyui-docker/bashrc ] && . /etc/comfyui-docker/bashrc' >> /etc/bash.bashrc
 
 ENV COMFYUI_DIR=/opt/ComfyUI \
     COMFYUI_BASE=/workspace/ComfyUI \

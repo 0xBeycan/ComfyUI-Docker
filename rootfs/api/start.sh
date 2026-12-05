@@ -82,10 +82,12 @@ export_env() {
 }
 
 # The data side of ComfyUI (--base-directory): models, nodes installed by hand or by the Manager,
-# input, output, user. Created on every start so an empty volume works.
+# input, output, user. Created on every start so an empty volume works. The frontend lists the
+# workflow and subgraph folders on every page load, and logs a 404 for each one that is missing.
 setup_workspace() {
     local dir
-    mkdir -p "$COMFYUI_BASE"/{custom_nodes,input,output,user} /workspace/.cache
+    mkdir -p "$COMFYUI_BASE"/{custom_nodes,input,output} "$COMFYUI_BASE"/user/default/{workflows,subgraphs} \
+        /workspace/.cache
     for dir in "$COMFYUI_DIR"/models/*/; do
         mkdir -p "$COMFYUI_BASE/models/$(basename "$dir")"
     done

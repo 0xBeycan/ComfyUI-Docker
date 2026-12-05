@@ -67,6 +67,25 @@ image creates `/workspace` on the container disk.
 The image declares no `EXPOSE`: vast.ai publishes every exposed port as plain HTTP. Ports belong in the
 template.
 
+## Shell
+
+Every interactive bash (SSH, the web terminals, ComfyUI's bottom panel) loads short commands from
+`/etc/comfyui-docker/bashrc`; `aliases` lists them.
+
+| Command | What |
+|---|---|
+| `wr` | `cd /workspace` |
+| `cdc`, `cdn`, `cdm`, `cdl`, `cdo`, `cdw` | `cd` to `/workspace/ComfyUI`, its `custom_nodes`, `models`, `models/loras`, `output`, `user/default/workflows` |
+| `cdmd`, `cdmv`, `cdmt`, `cdmc`, `cdmu` | `cd` to `models/diffusion_models`, `vae`, `text_encoders`, `checkpoints`, `upscale_models` |
+| `xcd...` | the same folder under `/opt/ComfyUI` (all but `cdw`) |
+| `..`, `...`, `....` | one, two, three folders up |
+| `logs` | follow the ComfyUI log |
+| `comfy-restart` | restart ComfyUI (`/start.sh` runs it again) |
+| `nup` | move unpinned node packs to their latest release, then restart ComfyUI |
+| `stats`, `q` | ComfyUI's `/system_stats`; the queue (running, pending) |
+| `startup` | the start timeline (`COMFYUI_METRICS=1`) |
+| `gpu`, `dus` | `nvidia-smi` every second; sizes in the current folder, smallest first |
+
 ## Templates
 
 **RunPod**: image `beycanai/comfyui:<tag>`; ports `22/tcp` (API), plus `8188/http, 8080/http, 8888/http`

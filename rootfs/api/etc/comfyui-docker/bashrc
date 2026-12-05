@@ -1,0 +1,87 @@
+# shellcheck shell=bash
+# Shell shortcuts of the ComfyUI images. /etc/bash.bashrc sources this file in every interactive bash:
+# SSH sessions, the web terminals (port 8888) and ComfyUI's bottom panel. `aliases` lists them.
+
+# Folders. cd<x> goes to ComfyUI's data side on the volume (--base-directory); xcd<x> goes to the same
+# folder under the image's own ComfyUI.
+for _entry in c: n:custom_nodes m:models l:models/loras md:models/diffusion_models mv:models/vae \
+    mt:models/text_encoders mc:models/checkpoints mu:models/upscale_models o:output; do
+    # shellcheck disable=SC2139  # expanded here on purpose: one alias per folder
+    alias "cd${_entry%%:*}=cd \"\${COMFYUI_BASE:-/workspace/ComfyUI}/${_entry#*:}\""
+    # shellcheck disable=SC2139
+    alias "xcd${_entry%%:*}=cd \"\${COMFYUI_DIR:-/opt/ComfyUI}/${_entry#*:}\""
+done
+unset _entry
+alias cdw='cd "${COMFYUI_BASE:-/workspace/ComfyUI}/user/default/workflows"'
+alias wr='cd /workspace'
+alias ..='cd ..'
+alias ...='cd ../..'
+alias ....='cd ../../..'
+
+alias logs='tail -n 100 -f /var/log/comfyui.log'
+alias gpu='watch -n1 nvidia-smi'
+alias dus='du -sh -- * | sort -h'
+
+_comfyui_url() {
+    echo "http://127.0.0.1:${COMFYUI_PORT:-8188}"
+}
+
+# /start.sh runs ComfyUI again whenever it exits.
+comfy-restart() {
+    if pkill -f '^python main\.py '; then
+        echo "ComfyUI is restarting (logs shows it coming back)"
+    else
+        echo "ComfyUI is not running"
+    fi
+}
+
+nup() {
+    node-install --update && comfy-restart
+}
+
+stats() {
+    curl -fsS "$(_comfyui_url)/system_stats" | python3 -m json.tool
+}
+
+q() {
+    curl -fsS "$(_comfyui_url)/queue" |
+        python3 -c 'import json, sys; q = json.load(sys.stdin); print("running", len(q["queue_running"]), "pending", len(q["queue_pending"]))'
+}
+
+startup() {
+    local file="${COMFYUI_BASE:-/workspace/ComfyUI}/user/comfyui-docker/startup.json"
+    if [[ -f $file ]]; then
+        python3 -m json.tool "$file"
+    else
+        echo "no start timeline: COMFYUI_METRICS=1 writes $file"
+    fi
+}
+
+aliases() {
+    cat <<'EOF'
+Folders (xcd... goes to the same folder under /opt/ComfyUI, the image's own ComfyUI)
+  wr              /workspace
+  cdc   xcdc      /workspace/ComfyUI
+  cdn   xcdn      .../custom_nodes
+  cdm   xcdm      .../models
+  cdl   xcdl      .../models/loras
+  cdmd  xcdmd     .../models/diffusion_models
+  cdmv  xcdmv     .../models/vae
+  cdmt  xcdmt     .../models/text_encoders
+  cdmc  xcdmc     .../models/checkpoints
+  cdmu  xcdmu     .../models/upscale_models
+  cdo   xcdo      .../output
+  cdw             .../user/default/workflows
+  .. ... ....     one, two, three folders up
+ComfyUI
+  logs            follow the ComfyUI log
+  comfy-restart   restart ComfyUI
+  nup             move our node packs to their latest release, then restart ComfyUI
+  stats           /system_stats: devices, VRAM, RAM, versions
+  q               the queue: running and pending prompts
+  startup         the start timeline (COMFYUI_METRICS=1)
+Machine
+  gpu             nvidia-smi every second
+  dus             size of everything in this folder, smallest first
+EOF
+}

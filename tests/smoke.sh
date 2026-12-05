@@ -45,6 +45,15 @@ if [[ $flavor == ui ]]; then
     test -f "$vendor/xterm/css/xterm.css"
     test -f "$vendor/xterm-addon-fit/lib/addon-fit.mjs"
     test -z "$(find "$vendor" -name '*.js')"
+    echo "== Jupyter's LSP frontend is off (its server side is off in /start.d/50-ui.sh)"
+    /opt/jupyter/bin/jupyter labextension list 2>&1 | grep -F '@jupyterlab/lsp-extension (all plugins)'
+fi
+
+echo "== the shell shortcuts load in an interactive bash"
+# (bash -i without a terminal prints two job-control notices first)
+if ! bash -ic 'type cdc cdmd xcdn cdw wr logs gpu dus comfy-restart nup stats q startup aliases >/dev/null'; then
+    echo "FAIL: a shell shortcut is missing"
+    exit 1
 fi
 
 echo "== the image's own pack is a link (ComfyUI-Manager leaves linked packs alone)"
