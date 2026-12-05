@@ -1,6 +1,6 @@
 #!/bin/bash
-# Build-time smoke test, run inside the image by the api-test and ui-test targets (CPU only: there is
-# no GPU at build time). Usage: smoke.sh api|ui
+# Build-time smoke test, run inside the image by the api-test and ui-test targets, and mac-test (the
+# ui-test target on linux/arm64) (CPU only: there is no GPU at build time). Usage: smoke.sh api|ui
 set -euo pipefail
 flavor=$1
 
@@ -23,15 +23,24 @@ for pack in comfyui-bcnodes comfyui-bcvideonodes comfyui-convrot-controlnet; do
     cat "/opt/ComfyUI/custom_nodes/$pack/.node-install.json"; echo
 done
 
-echo "== SageAttention, installed by BCNodes from its wheel manifest, built for this torch and CUDA"
+echo "== SageAttention (CUDA torch: installed by BCNodes from its wheel manifest), and --cpu with a CPU torch"
 python - <<'PY'
 import importlib.metadata
+import os
 import torch
-version = importlib.metadata.version("sageattention")
-torch_base, cuda = torch.__version__.split("+")
-want = f"+{cuda}torch{'.'.join(torch_base.split('.')[:2])}"
-assert version.endswith(want), (version, want)
-print("sageattention", version)
+args = os.environ["COMFYUI_IMAGE_ARGS"].split()
+if torch.version.cuda is None:
+    # The mac image: no SageAttention wheel exists for a CPU torch, and ComfyUI needs --cpu (it does not
+    # fall back to the CPU on its own).
+    assert "--cpu" in args, args
+    print("CPU torch: no SageAttention; COMFYUI_IMAGE_ARGS has --cpu")
+else:
+    assert "--cpu" not in args, args
+    version = importlib.metadata.version("sageattention")
+    torch_base, cuda = torch.__version__.split("+")
+    want = f"+{cuda}torch{'.'.join(torch_base.split('.')[:2])}"
+    assert version.endswith(want), (version, want)
+    print("sageattention", version)
 PY
 
 if [[ $flavor == ui ]]; then

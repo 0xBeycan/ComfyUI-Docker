@@ -1,15 +1,18 @@
 # ComfyUI-Docker
 
-Two ComfyUI images that run unchanged on RunPod and vast.ai, and are meant as base images for others.
+Two ComfyUI images that run unchanged on RunPod and vast.ai, and are meant as base images for others,
+plus a [Mac image](#mac) for local development.
 
 | Image | What is in it |
 |---|---|
 | `beycanai/comfyui:api-*` | ComfyUI core, API only (no frontend, no Manager), with [ComfyUI-BCNodes](https://github.com/0xBeycan/ComfyUI-BCNodes), [ComfyUI-BCVideoNodes](https://github.com/0xBeycan/ComfyUI-BCVideoNodes) and [ComfyUI-ConvRot-ControlNet](https://github.com/0xBeycan/ComfyUI-ConvRot-ControlNet). SSH. |
 | `beycanai/comfyui:ui-*` | `FROM` the API image, plus the ComfyUI frontend, ComfyUI-Manager, [Resolution Master](https://github.com/Azornes/Comfyui-Resolution-Master), a file manager ([FileBrowser Quantum](https://github.com/gtsteffaniak/filebrowser)) and web terminals ([Jupyter Notebook](https://github.com/jupyter/notebook)), also in ComfyUI's bottom panel ([xterm.js](https://github.com/xtermjs/xterm.js)), behind one password. |
+| `beycanai/comfyui:mac-*` | The UI image for Apple Silicon Macs, for local development: linux/arm64 (no emulation), torch on the CPU. |
 
-Tags: `<api|ui>-<image version>-comfyui<version>-py<python minor>-torch<version>-<cuda>`, for example
-`api-1.0.0-comfyui0.47.0-py3.14-torch2.15.0-cu134`. There is no `latest`: RunPod caches images per host, so a
-moving tag goes stale. Pin an exact tag. Tags with `-rc.N` after the image version are test builds.
+Tags: `<api|ui|mac>-<image version>-comfyui<version>-py<python minor>-torch<version>-<cuda|cpu>`, for example
+`api-1.1.0-comfyui0.47.0-py3.14-torch2.15.0-cu134` or `mac-1.1.0-comfyui0.47.0-py3.14-torch2.15.0-cpu`. There is
+no `latest`: RunPod caches images per host, so a moving tag goes stale. Pin an exact tag. Tags with `-rc.N` after
+the image version are test builds.
 
 ## Stack
 
@@ -24,7 +27,7 @@ Every version is pinned in [`docker-bake.hcl`](docker-bake.hcl).
 - SageAttention 2.2, built for this Python, torch and CUDA, installed by ComfyUI-BCNodes from its wheel
   manifest. Its kernels cover compute capability 8.0, 8.6, 8.9 and 12.0 (Ampere, Ada, consumer and
   workstation Blackwell), not 9.0 (H100, H200) or 10.0 (B200, B300); its fp8 path needs 8.9 or newer.
-- linux/amd64 only.
+- `api` and `ui`: linux/amd64. `mac`: linux/arm64, with torch's CPU build ([Mac](#mac)).
 
 ## Layout
 
@@ -101,10 +104,37 @@ since without it the CLI picks SSH mode); Docker options `-p 22:22` (API), plus
 `cuda_max_good>=13.0 gpu_arch=nvidia cpu_arch=amd64` and hosts with direct ports. vast.ai serves the
 mapped ports as plain HTTP.
 
+## Mac
+
+`beycanai/comfyui:mac-*` is the UI image for Apple Silicon Macs, for developing node packs and workflows
+locally: it is linux/arm64, so Docker runs it without emulation. Docker on a Mac reaches no GPU, so it carries
+torch's CPU build (`+cpu`) and starts ComfyUI with `--cpu`. Everything else (ComfyUI, Python, the torch version,
+the node packs, paths, env, ports, scripts) is the `ui` image's: both come from the same Dockerfile in the same
+release, so `mac-X.Y.Z` and `ui-X.Y.Z` match. GPU work belongs on a pod with the `ui` or `api` tag of that
+version.
+
+```sh
+docker run -d --name comfyui -p 8188:8188 -p 8080:8080 -p 8888:8888 \
+    -e UI_PASSWORD='<12 or more characters>' -v comfyui-workspace:/workspace \
+    beycanai/comfyui:mac-1.1.0-comfyui0.47.0-py3.14-torch2.15.0-cpu
+```
+
+ComfyUI is then on `http://localhost:8188` (user `admin`), the file manager on 8080, the terminals on 8888.
+
+On the CPU:
+
+- There is no SageAttention: set Patch Sage Attention to `disabled`. Nodes that need CUDA fail when they run,
+  not at startup.
+- `--lowvram`, `--novram`, `--highvram` and `--gpu-only` cannot be combined with `--cpu` (ComfyUI exits), and
+  `--enable-dynamic-vram` stops ComfyUI. Dynamic VRAM and pinned memory are off on the CPU without a flag.
+- fp16 and bf16 diffusion models and VAEs load in fp32, twice the RAM of their files; text encoders keep 16-bit
+  weights. All of it must fit in the memory Docker Desktop gives its VM (Settings > Resources).
+- The `gpu` shortcut has no `nvidia-smi` to run.
+
 ## Building on these images
 
 ```dockerfile
-FROM beycanai/comfyui:api-1.0.0-comfyui0.47.0-py3.14-torch2.15.0-cu134
+FROM beycanai/comfyui:api-1.1.0-comfyui0.47.0-py3.14-torch2.15.0-cu134
 
 # Node packs from the Comfy Registry. ID==VERSION pins a pack; a bare ID takes the latest release.
 # A pack goes to /opt/ComfyUI/custom_nodes/<ID in lower case>, the name --whitelist-custom-nodes takes.
@@ -130,7 +160,7 @@ ENV NODES_AUTO_UPDATE=0
 - **ComfyUI arguments**: `COMFYUI_IMAGE_ARGS` belongs to the image (API: `--front-end-root` on an empty
   directory, because ComfyUI exits without its frontend package otherwise, and `--disable-xformers`, so
   a node pack that installs xformers cannot silently replace the attention backend; UI adds
-  `--enable-manager`). Sampling previews stay off, as in ComfyUI; turn them on with
+  `--enable-manager`, the Mac image `--cpu`). Sampling previews stay off, as in ComfyUI; turn them on with
   `COMFYUI_ARGS=--preview-method <latent2rgb|taesd>`. `COMFYUI_ARGS` is yours. The image sets no memory,
   cache or attention flags: ComfyUI's defaults (dynamic VRAM, pinned memory, RAM pressure cache) are
   what Comfy-Org recommends, and two flags from the same group (for example two cache modes) stop

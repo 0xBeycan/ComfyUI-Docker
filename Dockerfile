@@ -1,6 +1,7 @@
 # syntax=docker/dockerfile:1
 # Two images from one file: api (ComfyUI core, API only) and ui (FROM api, plus the frontend, Manager,
 # a file manager and web terminals). Versions come from docker-bake.hcl; build with `docker buildx bake`.
+# The mac image is the ui target again, for linux/arm64 with torch's CPU build (docker-bake.hcl).
 # Layers go from the heaviest and most stable (OS, Python, torch) to the most frequently changed.
 
 ARG UBUNTU_IMAGE=ubuntu:24.04
@@ -23,14 +24,22 @@ RUN apt-get update \
     && rm -f /etc/ssh/ssh_host_* \
     && mkdir -p /run/sshd
 
-# uv: the release tarball from GitHub, pinned by sha256.
+# uv: the release tarball from GitHub for the target architecture, pinned by sha256.
+# TARGETARCH (amd64, arm64) is set by BuildKit for the platform being built.
+ARG TARGETARCH
 ARG UV_VERSION
-ARG UV_SHA256
-RUN curl -fsSL -o /tmp/uv.tar.gz \
-        "https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/uv-x86_64-unknown-linux-gnu.tar.gz" \
-    && echo "${UV_SHA256}  /tmp/uv.tar.gz" | sha256sum -c - \
+ARG UV_SHA256_AMD64
+ARG UV_SHA256_ARM64
+RUN case "${TARGETARCH}" in \
+        amd64) uv_arch=x86_64 uv_sha256="${UV_SHA256_AMD64}" ;; \
+        arm64) uv_arch=aarch64 uv_sha256="${UV_SHA256_ARM64}" ;; \
+        *) echo "unsupported architecture: ${TARGETARCH}"; exit 1 ;; \
+    esac \
+    && curl -fsSL -o /tmp/uv.tar.gz \
+        "https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/uv-${uv_arch}-unknown-linux-gnu.tar.gz" \
+    && echo "${uv_sha256}  /tmp/uv.tar.gz" | sha256sum -c - \
     && tar -xzf /tmp/uv.tar.gz -C /usr/local/bin --strip-components=1 \
-        uv-x86_64-unknown-linux-gnu/uv uv-x86_64-unknown-linux-gnu/uvx \
+        "uv-${uv_arch}-unknown-linux-gnu/uv" "uv-${uv_arch}-unknown-linux-gnu/uvx" \
     && rm /tmp/uv.tar.gz
 
 # The image does not start FROM nvidia/cuda: the torch CUDA wheels bring the CUDA runtime, and the
@@ -102,11 +111,14 @@ RUN ln -s /opt/comfyui_docker /opt/ComfyUI/custom_nodes/comfyui_docker \
     && touch /root/.hushlogin \
     && echo '[ -r /etc/comfyui-docker/bashrc ] && . /etc/comfyui-docker/bashrc' >> /etc/bash.bashrc
 
+# CPU_ONLY=1 (the Mac image, whose torch is the CPU build) adds --cpu: ComfyUI does not fall back to
+# the CPU on its own, it stops at startup when torch has no CUDA.
+ARG CPU_ONLY
 ENV COMFYUI_DIR=/opt/ComfyUI \
     COMFYUI_BASE=/workspace/ComfyUI \
     COMFYUI_LISTEN=0.0.0.0 \
     COMFYUI_PORT=8188 \
-    COMFYUI_IMAGE_ARGS="--front-end-root /opt/comfyui-no-frontend --disable-xformers" \
+    COMFYUI_IMAGE_ARGS="--front-end-root /opt/comfyui-no-frontend --disable-xformers${CPU_ONLY:+ --cpu}" \
     COMFYUI_ARGS="" \
     NODES_AUTO_UPDATE=1 \
     PINNED_LATEST=0 \
@@ -139,20 +151,34 @@ ARG RESOLUTION_MASTER_VERSION
 RUN --mount=type=cache,target=/root/.cache/uv \
     UV_CACHE_DIR=/root/.cache/uv node-install "Comfyui-Resolution-Master==${RESOLUTION_MASTER_VERSION}"
 
-# File manager: FileBrowser Quantum, static binary pinned by sha256.
+# File manager: FileBrowser Quantum, static binary for the target architecture, pinned by sha256.
+# Its release and Caddy's name the architectures as TARGETARCH does (amd64, arm64).
+ARG TARGETARCH
 ARG FILEBROWSER_VERSION
-ARG FILEBROWSER_SHA256
-RUN curl -fsSL -o /usr/local/bin/filebrowser \
-        "https://github.com/gtsteffaniak/filebrowser/releases/download/${FILEBROWSER_VERSION}/linux-amd64-filebrowser" \
-    && echo "${FILEBROWSER_SHA256}  /usr/local/bin/filebrowser" | sha256sum -c - \
+ARG FILEBROWSER_SHA256_AMD64
+ARG FILEBROWSER_SHA256_ARM64
+RUN case "${TARGETARCH}" in \
+        amd64) sha256="${FILEBROWSER_SHA256_AMD64}" ;; \
+        arm64) sha256="${FILEBROWSER_SHA256_ARM64}" ;; \
+        *) echo "unsupported architecture: ${TARGETARCH}"; exit 1 ;; \
+    esac \
+    && curl -fsSL -o /usr/local/bin/filebrowser \
+        "https://github.com/gtsteffaniak/filebrowser/releases/download/${FILEBROWSER_VERSION}/linux-${TARGETARCH}-filebrowser" \
+    && echo "${sha256}  /usr/local/bin/filebrowser" | sha256sum -c - \
     && chmod 755 /usr/local/bin/filebrowser
 
 # Caddy: basic auth in front of ComfyUI, the file manager and Jupyter.
 ARG CADDY_VERSION
-ARG CADDY_SHA512
-RUN curl -fsSL -o /tmp/caddy.tar.gz \
-        "https://github.com/caddyserver/caddy/releases/download/v${CADDY_VERSION}/caddy_${CADDY_VERSION}_linux_amd64.tar.gz" \
-    && echo "${CADDY_SHA512}  /tmp/caddy.tar.gz" | sha512sum -c - \
+ARG CADDY_SHA512_AMD64
+ARG CADDY_SHA512_ARM64
+RUN case "${TARGETARCH}" in \
+        amd64) sha512="${CADDY_SHA512_AMD64}" ;; \
+        arm64) sha512="${CADDY_SHA512_ARM64}" ;; \
+        *) echo "unsupported architecture: ${TARGETARCH}"; exit 1 ;; \
+    esac \
+    && curl -fsSL -o /tmp/caddy.tar.gz \
+        "https://github.com/caddyserver/caddy/releases/download/v${CADDY_VERSION}/caddy_${CADDY_VERSION}_linux_${TARGETARCH}.tar.gz" \
+    && echo "${sha512}  /tmp/caddy.tar.gz" | sha512sum -c - \
     && tar -xzf /tmp/caddy.tar.gz -C /usr/local/bin caddy \
     && rm /tmp/caddy.tar.gz
 
@@ -186,9 +212,10 @@ RUN curl -fsSL -o /tmp/xterm.tgz "https://registry.npmjs.org/@xterm/xterm/-/xter
 
 COPY rootfs/ui/ /
 
+ARG CPU_ONLY
 ENV COMFYUI_LISTEN=127.0.0.1 \
     COMFYUI_PORT=18188 \
-    COMFYUI_IMAGE_ARGS="--enable-manager --disable-xformers" \
+    COMFYUI_IMAGE_ARGS="--enable-manager --disable-xformers${CPU_ONLY:+ --cpu}" \
     COMFYUI_METRICS=1
 
 # ---------------------------------------------------------------------------------------------------

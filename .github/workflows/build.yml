@@ -1,7 +1,8 @@
 name: build
 
-# Pull requests and pushes to main: lint, build both images and run their smoke tests.
-# A published GitHub release also pushes both images to Docker Hub. The release creates its tag:
+# Pull requests and pushes to main: lint, build the images and run their smoke tests: api and ui
+# (linux/amd64) on an x64 runner, mac (linux/arm64) natively on an arm64 runner, with no emulation.
+# A published GitHub release also pushes the images to Docker Hub. The release creates its tag:
 # release vX.Y.Z (equal to VERSION in docker-bake.hcl) is a version and also puts this README on the
 # Docker Hub page; pre-release vX.Y.Z-rc.N pushes test images tagged X.Y.Z-rc.N.
 on:
@@ -35,7 +36,19 @@ jobs:
 
   build:
     needs: lint
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # api and ui, linux/amd64
+          - runner: ubuntu-latest
+            test: default
+            push: release
+          # mac (the ui target with torch's CPU build), linux/arm64
+          - runner: ubuntu-24.04-arm
+            test: mac-test
+            push: mac
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v7
@@ -53,7 +66,8 @@ jobs:
             *) test "$PRERELEASE" = false || { echo "$GITHUB_REF_NAME must be a release, not a pre-release"; exit 1; } ;;
           esac
           echo "VERSION=$version" >> "$GITHUB_ENV"
-      # A standard runner has about 14 GB free; the CUDA wheels alone need more. Drop preinstalled SDKs.
+      # A standard runner has about 14 GB free; the CUDA wheels alone need more. Drop preinstalled SDKs
+      # (a path the arm64 runner does not have is skipped).
       - name: Free disk space
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
@@ -71,7 +85,7 @@ jobs:
           NODES_REFRESH: ${{ github.run_id }}
         with:
           source: .
-          targets: default
+          targets: ${{ matrix.test }}
       - name: Push
         if: github.event_name == 'release'
         uses: docker/bake-action@v7
@@ -79,18 +93,18 @@ jobs:
           NODES_REFRESH: ${{ github.run_id }}
         with:
           source: .
-          targets: release
+          targets: ${{ matrix.push }}
           push: true
-      # A release (not a pre-release) also puts this README on the Docker Hub repository page. The token
-      # needs Read, Write, Delete for that.
+      # A release (not a pre-release) also puts this README on the Docker Hub repository page, once. The
+      # token needs Read, Write, Delete for that.
       - name: Docker Hub description
-        if: github.event_name == 'release' && !github.event.release.prerelease
+        if: github.event_name == 'release' && !github.event.release.prerelease && matrix.push == 'release'
         uses: peter-evans/dockerhub-description@v5
         with:
           username: beycanai
           password: ${{ secrets.DOCKERHUB_TOKEN }}
           repository: beycanai/comfyui
-          short-description: "ComfyUI base images (API, UI) for RunPod and vast.ai: Python 3.14, torch on CUDA 13"
+          short-description: "ComfyUI base images: API and UI for RunPod and vast.ai (CUDA 13), Mac for local development"
           enable-url-completion: true
       - run: df -h /
         if: always()
