@@ -151,7 +151,7 @@ pack repos: bytecode, pytest, ruff and uv caches go to a Docker volume.
 
 ```sh
 cd ComfyUI-Docker/dev
-cp .env.example .env        # set UI_PASSWORD; on an NVIDIA GPU host, uncomment COMPOSE_FILE
+cp .env.example .env        # only on an NVIDIA GPU host: uncomment COMPOSE_FILE there
 docker compose up -d --build
 docker compose exec -w /work/ComfyUI-MyPack comfyui python -m pytest tests
 docker compose down         # add -v to delete its volumes too
@@ -163,7 +163,8 @@ docker compose down         # add -v to delete its volumes too
 | Linux, Windows with an NVIDIA GPU | `ui`, with every GPU (`compose.nvidia.yaml`); Linux needs the NVIDIA Container Toolkit, Windows Docker Desktop's WSL 2 backend |
 
 On Windows keep the repos in the WSL file system, not under `C:\`, for bind-mount speed. ComfyUI is on
-`http://localhost:8188`, the file manager on 8080, the terminals on 8888, all bound to `127.0.0.1`. The dev image adds
+`http://localhost:8188` with no password, published on `127.0.0.1` only. The image's password layer, file manager
+and web terminals stay off (they need `UI_PASSWORD`); for a shell, `docker compose exec comfyui bash`. The dev image adds
 Node 26 and pytest with pytest-testmon; give each pack its own testmon file
 (`-e TESTMON_DATAFILE=/cache/testmon/<pack>`). `PACKS_DIR` in `.env` points elsewhere than the parent folder.
 
