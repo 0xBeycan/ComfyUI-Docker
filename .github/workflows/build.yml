@@ -4,13 +4,17 @@ name: build
 # (linux/amd64) on an x64 runner, mac (linux/arm64) natively on an arm64 runner, with no emulation.
 # main (a push, or a manual run on main) then pushes the tested images to Docker Hub as the moving test
 # tags api-rc, ui-rc and mac-rc, labelled with their commit; every build of main overwrites them.
-# A published GitHub release vX.Y.Z (equal to VERSION in docker-bake.hcl) builds nothing: it checks that
-# the three rc images come from the release's commit, adds the version tags to them and puts this README
-# on the Docker Hub page. The release creates its git tag. Pre-releases are not used.
+# Only a change to the images' own files builds (the paths below, the same list as IMAGE_INPUTS in the
+# release job); dev/ and the docs do not. A published GitHub release vX.Y.Z (equal to VERSION in
+# docker-bake.hcl) builds nothing: it checks that the three rc images come from the release's commit, or
+# from an earlier one with the same image files, adds the version tags to them and puts this README on
+# the Docker Hub page. The release creates its git tag. Pre-releases are not used.
 on:
   push:
     branches: [main]
+    paths: [Dockerfile, docker-bake.hcl, "rootfs/**", "tests/**", .hadolint.yaml, .github/workflows/build.yml]
   pull_request:
+    paths: [Dockerfile, docker-bake.hcl, "rootfs/**", "tests/**", .hadolint.yaml, .github/workflows/build.yml]
   release:
     types: [published]
   workflow_dispatch:
@@ -98,6 +102,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - name: Release tag matches VERSION
         env:
           PRERELEASE: ${{ github.event.release.prerelease }}
@@ -110,17 +116,22 @@ jobs:
         with:
           username: beycanai
           password: ${{ secrets.DOCKERHUB_TOKEN }}
-      # All three rc images must come from this commit and carry this version before any tag is added.
+      # All three rc images must come from this commit, or from an earlier one whose image files are the same
+      # (only builds of those files run), and carry this version before any tag is added.
       # A single image index as the source makes imagetools create a carbon copy: same digest.
       - name: Version tags on the tested rc images
         run: |
+          IMAGE_INPUTS=(Dockerfile docker-bake.hcl rootfs tests .hadolint.yaml .github/workflows/build.yml)
           docker buildx bake --print release mac > "$RUNNER_TEMP/bake.json"
           for flavor in api ui mac; do
             rc=beycanai/comfyui:$flavor-rc
             labels=$(docker buildx imagetools inspect "$rc" --format '{{json .Image}}' | jq -c '.config.Labels // (to_entries[0].value.config.Labels)')
             revision=$(jq -r '."org.opencontainers.image.revision"' <<<"$labels")
             version=$(jq -r '."org.opencontainers.image.version"' <<<"$labels")
-            test "$revision" = "$GITHUB_SHA" || { echo "$rc is from commit $revision, the release from $GITHUB_SHA: wait for main's build of this commit, then re-run this job"; exit 1; }
+            if [ "$revision" != "$GITHUB_SHA" ]; then
+              { git merge-base --is-ancestor "$revision" "$GITHUB_SHA" && git diff --quiet "$revision" "$GITHUB_SHA" -- "${IMAGE_INPUTS[@]}"; } \
+                || { echo "$rc is from commit $revision and the image files changed since: wait for main's build of $GITHUB_SHA, then re-run this job"; exit 1; }
+            fi
             test "v$version" = "$GITHUB_REF_NAME" || { echo "$rc is version $version, the release $GITHUB_REF_NAME"; exit 1; }
           done
           for flavor in api ui mac; do
