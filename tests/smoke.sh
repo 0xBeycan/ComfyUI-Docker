@@ -62,6 +62,16 @@ if [[ $flavor == ui ]]; then
         UI_FILES_URL=:8080 UI_TERMINAL_URL=:8888 \
         caddy adapt --config /etc/caddy/Caddyfile --adapter caddyfile)
     grep -qF '\"off\" != \"off\"' <<<"$adapted"
+    grep -qF '":8080"' <<<"$adapted"
+    # UI_FILES_PORT (dev/compose.yaml) moves the file manager off 8080.
+    adapted=$(UI_USER=admin UI_PASSWORD_HASH=$(printf 'smoke-test-password' | caddy hash-password) UI_FILES_PORT=8189 \
+        UI_FILES_URL=:8189 UI_TERMINAL_URL=:8888 \
+        caddy adapt --config /etc/caddy/Caddyfile --adapter caddyfile)
+    grep -qF '":8189"' <<<"$adapted"
+    if grep -qF '":8080"' <<<"$adapted"; then
+        echo "FAIL: UI_FILES_PORT=8189 still listens on 8080"
+        exit 1
+    fi
     /opt/jupyter/bin/jupyter-notebook --version
     bash -n /start.d/50-ui.sh
     echo "== xterm.js for the bottom panel's terminals, with no *.js name (ComfyUI would import it)"

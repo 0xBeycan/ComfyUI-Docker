@@ -7,24 +7,31 @@ on Apple Silicon. README.md describes what is in them and the contract child ima
 ## Development and test environment
 
 - One `Dockerfile` with the targets `base`, `api`, `ui`, `api-test`, `ui-test`. Every version is pinned in
-  `docker-bake.hcl`; a version bump is a change there only (a downloaded binary has a checksum per
-  architecture). The bake targets `mac` and `mac-test` are `ui` and `ui-test` for linux/arm64 with torch's
-  CPU build (`TORCH_CUDA=cpu`) and `--cpu` (`CPU_ONLY`).
+  `docker-bake.hcl` (a downloaded binary has a checksum per architecture). The bake targets `mac` and
+  `mac-test` are `ui` and `ui-test` for linux/arm64 with torch's CPU build (`TORCH_CUDA=cpu`) and `--cpu`
+  (`CPU_ONLY`).
 - `api` and `ui` are linux/amd64, `mac` is linux/arm64. GitHub Actions (`.github/workflows/build.yml`)
   builds each on a runner of its own architecture, with no emulation, only when the images' own files
   change (the `paths` in `build.yml`; `dev/` and the docs build nothing). A build of main that passes its
   smoke tests pushes the test images `api-rc`, `ui-rc` and `mac-rc` (`RC=1`), labelled with their commit
-  (`REVISION`); the next build of main overwrites them. Test on them. A version is a GitHub release
-  `vX.Y.Z` (equal to `VERSION`), published once main's build of that commit is green:
-  `gh release create vX.Y.Z --target main`. It builds nothing: it checks that the three rc images come from
-  the release's commit, or from an earlier one with the same image files, and adds the version tags to them
-  as unchanged copies. Pre-releases are not used; a
-  bare tag push builds nothing. Build locally only with the owner's approval (on Apple Silicon `api` and
-  `ui` build under emulation).
+  (`REVISION`); the next build of main overwrites them. Test on them. Build locally only with the owner's
+  approval (on Apple Silicon `api` and `ui` build under emulation).
+- A release comes last. The commit that bumps `VERSION` also brings everything that names or describes the
+  version up to date: README.md (its example tags, every changed env, port or behaviour), `dev/` (its base
+  tags), this file. `tests/doc-tags.sh` checks that every tag README.md and `dev/` name is this version's; CI
+  runs it in the lint job, and the release job runs it again before adding any tag. Then a GitHub release
+  `vX.Y.Z` (equal to `VERSION`), published once main's build of that commit is green and the rc images are
+  tested: `gh release create vX.Y.Z --target main`. It builds nothing: it checks that the three rc images come
+  from the release's commit, or from an earlier one with the same image files, adds the version tags to them
+  as unchanged copies, and puts that commit's README.md on the Docker Hub page; a README change after the
+  release reaches Docker Hub only with the next one. Pre-releases are not used; a bare tag push builds
+  nothing. Right after the release, the RunPod and vast.ai templates move to its tags (they cannot before:
+  the tags do not exist yet).
 - Scripts in the image: bash (`rootfs/**/*.sh`, `rootfs/api/usr/local/bin/comfyui`) and Python 3.14
   stdlib only (`rootfs/api/usr/local/bin/node-install`).
 - `dev/` is the node pack development environment (README, "Developing node packs"): a thin image `FROM` a
-  released `mac` or `ui` tag, built locally by compose and never pushed. Its base tags move with each release.
+  released `mac` or `ui` tag, built locally by compose and never pushed. Its base tags move in the commit
+  that bumps `VERSION` (above).
 
 ## Checks
 
@@ -39,6 +46,7 @@ docker compose -f dev/compose.yaml -f dev/compose.nvidia.yaml config -q
 uvx ruff check --target-version py314 rootfs/api/usr/local/bin/node-install rootfs/api/usr/local/bin/comfyui-extras-for rootfs/api/opt/comfyui_docker
 docker buildx bake --print >/dev/null
 docker buildx bake --print mac mac-test >/dev/null
+tests/doc-tags.sh
 ```
 
 The image smoke tests (`tests/smoke.sh`, run by the `api-test`, `ui-test` and `mac-test` targets) run in CI.

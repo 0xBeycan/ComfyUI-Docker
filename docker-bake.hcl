@@ -11,7 +11,7 @@ variable "IMAGE" {
 # The images' own semver: major = the extension contract changes (paths, hook dir, env names),
 # minor = ComfyUI / torch / Python bump or a new feature, patch = fixes.
 variable "VERSION" {
-  default = "1.2.0"
+  default = "1.3.0"
 }
 
 # The commit an image is built from, for its revision label (CI sets it; a release checks it).

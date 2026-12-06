@@ -40,6 +40,9 @@ jobs:
           enable-cache: false
       - name: ruff
         run: uvx ruff check --target-version py314 rootfs/api/usr/local/bin/node-install rootfs/api/usr/local/bin/comfyui-extras-for rootfs/api/opt/comfyui_docker
+      # A version bump updates the tags the docs and dev/ name in the same commit.
+      - name: Docs name this version's tags
+        run: tests/doc-tags.sh
 
   build:
     if: github.event_name != 'release'
@@ -111,6 +114,9 @@ jobs:
           test "$PRERELEASE" = false || { echo "pre-releases are not used: test the api-rc, ui-rc and mac-rc images"; exit 1; }
           version=$(docker buildx bake --print release | jq -r '.target.api.labels["org.opencontainers.image.version"]')
           test "$GITHUB_REF_NAME" = "v$version" || { echo "tag $GITHUB_REF_NAME does not match VERSION $version"; exit 1; }
+      # Before any tag is added: the README this job puts on Docker Hub, and dev/, name this version's tags.
+      - name: Docs name this version's tags
+        run: tests/doc-tags.sh
       - uses: docker/setup-buildx-action@v4
       - uses: docker/login-action@v4
         with:

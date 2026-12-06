@@ -10,7 +10,7 @@ plus a [Mac image](#mac) for local development.
 | `beycanai/comfyui:mac-*` | The UI image for Apple Silicon Macs, for local development: linux/arm64 (no emulation), torch on the CPU. |
 
 Tags: `<api|ui|mac>-<image version>-comfyui<version>-py<python minor>-torch<version>-<cuda|cpu>`, for example
-`api-1.2.0-comfyui0.47.0-py3.14-torch2.15.0-cu134` or `mac-1.2.0-comfyui0.47.0-py3.14-torch2.15.0-cpu`. There is
+`api-1.3.0-comfyui0.47.0-py3.14-torch2.15.0-cu134` or `mac-1.3.0-comfyui0.47.0-py3.14-torch2.15.0-cpu`. There is
 no `latest`: RunPod caches images per host, so a moving tag goes stale. Pin an exact tag. `api-rc`, `ui-rc` and
 `mac-rc` are test builds: the latest tested build of this repository's main branch, overwritten by the next one.
 A version's tags are those images, copied unchanged.
@@ -59,6 +59,7 @@ image creates `/workspace` on the container disk.
 | `UI_PASSWORD` | none | UI image: the password, 12 or more characters. Without it ComfyUI, files and terminals are not exposed. |
 | `UI_USER` | `admin` | UI image: the user name. |
 | `UI_AUTH` | `on` | UI image: `off` drops the password (no `UI_PASSWORD` needed) and keeps the cross-site checks. Only for local development with the ports published on `127.0.0.1`; never on a pod. |
+| `UI_FILES_PORT` | `8080` | UI image: the file manager's port. A template that changes it publishes that port instead of 8080. `dev/` sets `8189`, so ComfyUI's 8188 is the container's lowest port and Docker Desktop shows it first. |
 | `OPEN_BUTTON_TOKEN` | set by vast.ai | UI image: the link token on vast.ai (on RunPod a random one per start; elsewhere none). vast.ai's Open button opens ComfyUI with it, and the File manager and Terminal buttons carry it. A request with the token passes without the password and gets a cookie for that host, so one login opens all three services. On vast.ai the browser sends that cookie to every port on the instance's IP, other renters' services on the same machine included. Without a token (plain `docker run`) each service asks for the password once. |
 | `UV_CACHE_DIR`, `PIP_CACHE_DIR`, `HF_HOME`, `TORCHINDUCTOR_CACHE_DIR`, `TRITON_CACHE_DIR` | `/workspace/.cache/...` | Set by `/start.sh` at runtime when unset, so a child image's build never writes caches into `/workspace`. An app image that bakes warmed torch.compile / Triton caches sets the last two with `ENV` to its own writable path. Such a cache only hits on the same GPU model and the same torch / Triton / CUDA versions. |
 
@@ -69,7 +70,7 @@ image creates `/workspace` on the container disk.
 | 22/tcp | both | SSH |
 | 8188 | API | ComfyUI on 0.0.0.0, no auth. Do not expose it publicly: reach it over SSH (`ssh -L 8188:localhost:8188 ...`). |
 | 8188 | UI | ComfyUI, behind basic auth or the link token (see `OPEN_BUTTON_TOKEN`). The action bar has File manager and Terminal buttons that open the other two services in a new tab, without a second login. The bottom panel (the Console button) has a Terminal tab next to Logs, like VS Code's: a tab per shell, `+` opens one, the `x` on a tab ends its shell. Every key goes to the shell, except copy, paste and the browser's own keys. On macOS Cmd+C copies, Cmd+V pastes, Cmd+A selects the terminal's text, most other Cmd keys are ComfyUI's or the browser's (Cmd+S saves the workflow, Cmd+W closes the browser tab), and Ctrl+C and Ctrl+V go to the shell. Elsewhere Ctrl+C copies a selection and otherwise interrupts, Ctrl+V pastes, and Ctrl+W closes the browser tab. Each opening lists the same shells as port 8888, and they keep running when the panel closes or the page reloads. Only Jupyter's terminal API is reachable there (`/comfyui-docker/jupyter/api/terminals`, `/comfyui-docker/jupyter/terminals/websocket/<name>`). |
-| 8080 | UI | file manager, behind the same auth |
+| 8080 | UI | file manager, behind the same auth (`UI_FILES_PORT` moves it) |
 | 8888 | UI | web terminals, behind the same auth: `/` opens `/terminals/1`; `/terminals/2`, `/terminals/3`, ... open more. A terminal survives a closed tab. `GET /api/status` answers without auth, for RunPod's readiness check. |
 
 The image declares no `EXPOSE`: vast.ai publishes every exposed port as plain HTTP. Ports belong in the
@@ -118,7 +119,7 @@ version.
 ```sh
 docker run -d --name comfyui -p 8188:8188 -p 8080:8080 -p 8888:8888 \
     -e UI_PASSWORD='<12 or more characters>' -v comfyui-workspace:/workspace \
-    beycanai/comfyui:mac-1.2.0-comfyui0.47.0-py3.14-torch2.15.0-cpu
+    beycanai/comfyui:mac-1.3.0-comfyui0.47.0-py3.14-torch2.15.0-cpu
 ```
 
 ComfyUI is then on `http://localhost:8188` (user `admin`), the file manager on 8080, the terminals on 8888.
@@ -164,15 +165,16 @@ docker compose down         # add -v to delete its volumes too
 | Linux, Windows with an NVIDIA GPU | `ui`, with every GPU (`compose.nvidia.yaml`); Linux needs the NVIDIA Container Toolkit, Windows Docker Desktop's WSL 2 backend |
 
 On Windows keep the repos in the WSL file system, not under `C:\`, for bind-mount speed. ComfyUI is on
-`http://localhost:8188`, the file manager on 8080 and the terminals on 8888, with no password (`UI_AUTH=off`):
-the ports are published on `127.0.0.1` only. The dev image adds
+`http://localhost:8188`, the file manager on 8189 (`UI_FILES_PORT`, above 8188 so that Docker Desktop shows
+ComfyUI's port first) and the terminals on 8888, with no password (`UI_AUTH=off`): the ports are published on
+`127.0.0.1` only. The dev image adds
 Node 26 and pytest with pytest-testmon; give each pack its own testmon file
 (`-e TESTMON_DATAFILE=/cache/testmon/<pack>`). `PACKS_DIR` in `.env` points elsewhere than the parent folder.
 
 ## Building on these images
 
 ```dockerfile
-FROM beycanai/comfyui:api-1.2.0-comfyui0.47.0-py3.14-torch2.15.0-cu134
+FROM beycanai/comfyui:api-1.3.0-comfyui0.47.0-py3.14-torch2.15.0-cu134
 
 # Node packs from the Comfy Registry. ID==VERSION pins a pack; a bare ID takes the latest release.
 # A pack goes to /opt/ComfyUI/custom_nodes/<ID in lower case>, the name --whitelist-custom-nodes takes.

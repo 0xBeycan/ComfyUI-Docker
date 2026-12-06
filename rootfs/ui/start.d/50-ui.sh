@@ -2,10 +2,11 @@
 # UI image hook, run by /start.sh before ComfyUI starts:
 #   - PINNED_LATEST=1 moves the Manager to its latest release (node packs are handled by /start.sh)
 #   - starts FileBrowser (127.0.0.1:18080), Jupyter (127.0.0.1:18888) and Caddy, which puts basic auth
-#     (user UI_USER, default admin; password UI_PASSWORD) in front of ComfyUI :8188, files :8080 and
-#     terminals :8888 (on vast.ai and RunPod the link token passes too, see the Caddyfile). Without a
-#     UI_PASSWORD of 12+ characters nothing is exposed; SSH still works. UI_AUTH=off (local development,
-#     with the ports published on 127.0.0.1 only) exposes them with no password.
+#     (user UI_USER, default admin; password UI_PASSWORD) in front of ComfyUI :8188, files :8080
+#     (UI_FILES_PORT) and terminals :8888 (on vast.ai and RunPod the link token passes too, see the
+#     Caddyfile). Without a UI_PASSWORD of 12+ characters nothing is exposed; SSH still works.
+#     UI_AUTH=off (local development, with the ports published on 127.0.0.1 only) exposes them with no
+#     password.
 #   - logs the public addresses, which Caddy also gives the frontend's File manager and Terminal
 #     buttons (/opt/comfyui_docker/web/links.js)
 set -uo pipefail
@@ -41,6 +42,16 @@ elif ((${#password} < 12)); then
     exit 0
 fi
 
+# The file manager's port. dev/compose.yaml moves it above 8188 so that ComfyUI's is the lowest port and
+# Docker Desktop shows it first.
+files_port=${UI_FILES_PORT:-8080}
+case $files_port in
+    *[!0-9]* | 8188 | 8888 | 18080 | 18188 | 18888)
+        log "UI_FILES_PORT=$files_port is not a free port number: ComfyUI, the file manager and the terminals are not exposed"
+        exit 0
+        ;;
+esac
+
 mkdir -p /workspace/.filebrowser /tmp/filebrowser
 nohup filebrowser -c /etc/filebrowser/config.yaml >>/var/log/filebrowser.log 2>&1 &
 
@@ -65,7 +76,7 @@ nohup env --default-signal=INT,QUIT /opt/jupyter/bin/jupyter-notebook --no-brows
     >>/var/log/jupyter.log 2>&1 &
 
 comfyui_url=$(public_url 8188)
-files_url=$(public_url 8080)
+files_url=$(public_url "$files_port")
 terminal_url=$(public_url 8888)
 # The link token (see the Caddyfile): vast.ai's Open-button token; on RunPod, where every service has
 # its own proxy host and so its own cookies, a random one per start; elsewhere none, since a cookie set
@@ -74,7 +85,7 @@ link_token=${OPEN_BUTTON_TOKEN:-}
 [[ -z $link_token && -n ${RUNPOD_POD_ID:-} ]] && link_token=$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n')
 UI_USER=${UI_USER:-admin} UI_AUTH=${UI_AUTH:-on} \
     UI_PASSWORD_HASH=$(printf '%s' "$password" | caddy hash-password --algorithm argon2id) \
-    UI_FILES_URL=$files_url UI_TERMINAL_URL=$terminal_url UI_LINK_TOKEN=$link_token \
+    UI_FILES_PORT=$files_port UI_FILES_URL=$files_url UI_TERMINAL_URL=$terminal_url UI_LINK_TOKEN=$link_token \
     nohup caddy run --config /etc/caddy/Caddyfile --adapter caddyfile >>/var/log/caddy.log 2>&1 &
 
 log "ComfyUI $comfyui_url, files $files_url, terminals $terminal_url (user ${UI_USER:-admin})"
