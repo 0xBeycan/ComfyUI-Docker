@@ -29,7 +29,10 @@ on Apple Silicon. README.md describes what is in them and the contract child ima
   as unchanged copies, and puts that commit's README.md on the Docker Hub page; a README change after the
   release reaches Docker Hub only with the next one. Pre-releases are not used; a bare tag push builds
   nothing. Right after the release, the RunPod and vast.ai templates move to its tags (they cannot before:
-  the tags do not exist yet).
+  the tags do not exist yet): the owner's private ones and the public ones ("ComfyUI 0.47.0 (beycanai/comfyui
+  UI)", "ComfyUI API 0.47.0 (beycanai/comfyui API)"). The public templates' README is `templates/ui.md` and
+  `templates/api.md`, kept true for the release: vast.ai takes it with `--readme` (every edit gives the template
+  a new id; delete the old one), RunPod's is pasted in its console. Public templates carry no secret.
 - Scripts in the image: bash (`rootfs/**/*.sh`, `rootfs/api/usr/local/bin/comfyui`) and Python 3.14
   stdlib only (`rootfs/api/usr/local/bin/node-install`).
 - `dev/` is the node pack development environment (README, "Developing node packs"): a thin image `FROM` the
