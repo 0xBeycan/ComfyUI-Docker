@@ -4,7 +4,8 @@
 #   - starts FileBrowser (127.0.0.1:18080), Jupyter (127.0.0.1:18888) and Caddy, which puts basic auth
 #     (user UI_USER, default admin; password UI_PASSWORD) in front of ComfyUI :8188, files :8080 and
 #     terminals :8888 (on vast.ai and RunPod the link token passes too, see the Caddyfile). Without a
-#     UI_PASSWORD of 12+ characters nothing is exposed; SSH still works.
+#     UI_PASSWORD of 12+ characters nothing is exposed; SSH still works. UI_AUTH=off (local development,
+#     with the ports published on 127.0.0.1 only) exposes them with no password.
 #   - logs the public addresses, which Caddy also gives the frontend's File manager and Terminal
 #     buttons (/opt/comfyui_docker/web/links.js)
 set -uo pipefail
@@ -31,7 +32,11 @@ if [[ ${PINNED_LATEST:-0} == 1 ]]; then
 fi
 
 password=${UI_PASSWORD:-}
-if ((${#password} < 12)); then
+if [[ ${UI_AUTH:-on} == off ]]; then
+    log "UI_AUTH=off: ComfyUI, the file manager and the terminals have no password; publish their ports on 127.0.0.1 only"
+    # basic_auth still needs a hash to parse; with UI_AUTH=off it is never asked for.
+    password=$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n')
+elif ((${#password} < 12)); then
     log "UI_PASSWORD is not set or shorter than 12 characters: ComfyUI, the file manager and the terminals are not exposed"
     exit 0
 fi
@@ -67,7 +72,7 @@ terminal_url=$(public_url 8888)
 # on a bare host would reach every port of it (the buttons then open without it and ask for the password).
 link_token=${OPEN_BUTTON_TOKEN:-}
 [[ -z $link_token && -n ${RUNPOD_POD_ID:-} ]] && link_token=$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n')
-UI_USER=${UI_USER:-admin} \
+UI_USER=${UI_USER:-admin} UI_AUTH=${UI_AUTH:-on} \
     UI_PASSWORD_HASH=$(printf '%s' "$password" | caddy hash-password --algorithm argon2id) \
     UI_FILES_URL=$files_url UI_TERMINAL_URL=$terminal_url UI_LINK_TOKEN=$link_token \
     nohup caddy run --config /etc/caddy/Caddyfile --adapter caddyfile >>/var/log/caddy.log 2>&1 &

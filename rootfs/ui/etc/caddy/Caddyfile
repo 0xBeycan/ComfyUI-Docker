@@ -31,7 +31,11 @@
 	@link_auth expression `"{$UI_LINK_TOKEN}" != "" && ({http.request.uri.query.token} == "{$UI_LINK_TOKEN}" || {http.request.cookie.comfyui_docker_auth_{$CONTAINER_ID}} == "{$UI_LINK_TOKEN}")`
 	# Decided first (vars runs before uri), since uri below takes the token out of the request.
 	vars @link_auth link_auth yes
-	@password_required not vars link_auth yes
+	# UI_AUTH=off (local development, ports published on 127.0.0.1 only) drops the password; the rest stays.
+	@password_required {
+		not vars link_auth yes
+		expression `"{$UI_AUTH}" != "off"`
+	}
 	basic_auth @password_required argon2id {
 		{$UI_USER} {$UI_PASSWORD_HASH}
 	}

@@ -58,6 +58,7 @@ image creates `/workspace` on the container disk.
 | `COMFYUI_ARGS` | empty | Extra ComfyUI arguments, space separated. vast.ai drops env values that contain `;`. |
 | `UI_PASSWORD` | none | UI image: the password, 12 or more characters. Without it ComfyUI, files and terminals are not exposed. |
 | `UI_USER` | `admin` | UI image: the user name. |
+| `UI_AUTH` | `on` | UI image: `off` drops the password (no `UI_PASSWORD` needed) and keeps the cross-site checks. Only for local development with the ports published on `127.0.0.1`; never on a pod. |
 | `OPEN_BUTTON_TOKEN` | set by vast.ai | UI image: the link token on vast.ai (on RunPod a random one per start; elsewhere none). vast.ai's Open button opens ComfyUI with it, and the File manager and Terminal buttons carry it. A request with the token passes without the password and gets a cookie for that host, so one login opens all three services. On vast.ai the browser sends that cookie to every port on the instance's IP, other renters' services on the same machine included. Without a token (plain `docker run`) each service asks for the password once. |
 | `UV_CACHE_DIR`, `PIP_CACHE_DIR`, `HF_HOME`, `TORCHINDUCTOR_CACHE_DIR`, `TRITON_CACHE_DIR` | `/workspace/.cache/...` | Set by `/start.sh` at runtime when unset, so a child image's build never writes caches into `/workspace`. An app image that bakes warmed torch.compile / Triton caches sets the last two with `ENV` to its own writable path. Such a cache only hits on the same GPU model and the same torch / Triton / CUDA versions. |
 

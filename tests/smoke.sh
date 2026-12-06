@@ -57,6 +57,11 @@ if [[ $flavor == ui ]]; then
     UI_USER=admin UI_PASSWORD_HASH=$(printf 'smoke-test-password' | caddy hash-password) UI_LINK_TOKEN=smoke-test-token CONTAINER_ID=1 \
         UI_FILES_URL=:8080 UI_TERMINAL_URL=:8888 \
         caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+    # UI_AUTH=off (local development): the config parses and the password matcher carries the switch.
+    adapted=$(UI_USER=admin UI_PASSWORD_HASH=$(printf 'smoke-test-password' | caddy hash-password) UI_AUTH=off \
+        UI_FILES_URL=:8080 UI_TERMINAL_URL=:8888 \
+        caddy adapt --config /etc/caddy/Caddyfile --adapter caddyfile)
+    grep -qF '\"off\" != \"off\"' <<<"$adapted"
     /opt/jupyter/bin/jupyter-notebook --version
     bash -n /start.d/50-ui.sh
     echo "== xterm.js for the bottom panel's terminals, with no *.js name (ComfyUI would import it)"
