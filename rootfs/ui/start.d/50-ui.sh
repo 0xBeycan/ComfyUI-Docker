@@ -44,13 +44,14 @@ fi
 
 # The file manager's port. dev/compose.yaml moves it above 8188 so that ComfyUI's is the lowest port and
 # Docker Desktop shows it first.
+# A port Caddy could not serve, or one the image uses itself (sshd, ComfyUI, the terminals and their
+# loopback services), would stop Caddy and with it all three services.
 files_port=${UI_FILES_PORT:-8080}
-case $files_port in
-    *[!0-9]* | 8188 | 8888 | 18080 | 18188 | 18888)
-        log "UI_FILES_PORT=$files_port is not a free port number: ComfyUI, the file manager and the terminals are not exposed"
-        exit 0
-        ;;
-esac
+if ! [[ $files_port =~ ^[1-9][0-9]{0,4}$ ]] || ((files_port > 65535)) ||
+    [[ " 22 8188 8888 18080 18188 18888 " == *" $files_port "* ]]; then
+    log "UI_FILES_PORT=$files_port is not a free port number: ComfyUI, the file manager and the terminals are not exposed"
+    exit 0
+fi
 
 mkdir -p /workspace/.filebrowser /tmp/filebrowser
 nohup filebrowser -c /etc/filebrowser/config.yaml >>/var/log/filebrowser.log 2>&1 &

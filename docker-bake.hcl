@@ -1,5 +1,7 @@
 # Every pinned version of the images lives here. A bump is a one-line change (a downloaded binary also
-# changes its checksum for each architecture).
+# changes its checksum for each architecture), except a pin that is part of the image tag (VERSION,
+# COMFYUI_VERSION, PYTHON_VERSION's minor, TORCH_VERSION, TORCH_CUDA): its commit also updates the tags
+# README.md and dev/ name (.github/doc-tags.sh).
 # Build both images and their smoke tests: docker buildx bake
 # The Mac image (linux/arm64), on an arm64 machine: docker buildx bake mac-test
 # CI on main pushes the tested images as api-rc, ui-rc and mac-rc: RC=1 docker buildx bake --push release (mac)

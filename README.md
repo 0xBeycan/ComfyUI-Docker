@@ -59,7 +59,7 @@ image creates `/workspace` on the container disk.
 | `UI_PASSWORD` | none | UI image: the password, 12 or more characters. Without it ComfyUI, files and terminals are not exposed. |
 | `UI_USER` | `admin` | UI image: the user name. |
 | `UI_AUTH` | `on` | UI image: `off` drops the password (no `UI_PASSWORD` needed) and keeps the cross-site checks. Only for local development with the ports published on `127.0.0.1`; never on a pod. |
-| `UI_FILES_PORT` | `8080` | UI image: the file manager's port. A template that changes it publishes that port instead of 8080. `dev/` sets `8189`, so ComfyUI's 8188 is the container's lowest port and Docker Desktop shows it first. |
+| `UI_FILES_PORT` | `8080` | UI image: the file manager's port. A template that changes it publishes that port instead of 8080. Docker Desktop shows a container's lowest port, so on a Mac `dev/` and the [Mac](#mac) example set `8189` and ComfyUI's 8188 is the one shown. A value outside 1-65535, with a leading zero, or one the image uses itself (22, 8188, 8888, 18080, 18188, 18888) is refused, and ComfyUI, the file manager and the terminals are then not exposed. |
 | `OPEN_BUTTON_TOKEN` | set by vast.ai | UI image: the link token on vast.ai (on RunPod a random one per start; elsewhere none). vast.ai's Open button opens ComfyUI with it, and the File manager and Terminal buttons carry it. A request with the token passes without the password and gets a cookie for that host, so one login opens all three services. On vast.ai the browser sends that cookie to every port on the instance's IP, other renters' services on the same machine included. Without a token (plain `docker run`) each service asks for the password once. |
 | `UV_CACHE_DIR`, `PIP_CACHE_DIR`, `HF_HOME`, `TORCHINDUCTOR_CACHE_DIR`, `TRITON_CACHE_DIR` | `/workspace/.cache/...` | Set by `/start.sh` at runtime when unset, so a child image's build never writes caches into `/workspace`. An app image that bakes warmed torch.compile / Triton caches sets the last two with `ENV` to its own writable path. Such a cache only hits on the same GPU model and the same torch / Triton / CUDA versions. |
 
@@ -117,12 +117,13 @@ release, so `mac-X.Y.Z` and `ui-X.Y.Z` match. GPU work belongs on a pod with the
 version.
 
 ```sh
-docker run -d --name comfyui -p 8188:8188 -p 8080:8080 -p 8888:8888 \
-    -e UI_PASSWORD='<12 or more characters>' -v comfyui-workspace:/workspace \
+docker run -d --name comfyui -p 8188:8188 -p 8189:8189 -p 8888:8888 \
+    -e UI_PASSWORD='<12 or more characters>' -e UI_FILES_PORT=8189 -v comfyui-workspace:/workspace \
     beycanai/comfyui:mac-1.3.0-comfyui0.47.0-py3.14-torch2.15.0-cpu
 ```
 
-ComfyUI is then on `http://localhost:8188` (user `admin`), the file manager on 8080, the terminals on 8888.
+ComfyUI is then on `http://localhost:8188` (user `admin`), the file manager on 8189, the terminals on 8888.
+`UI_FILES_PORT=8189` keeps ComfyUI's 8188 the container's lowest port, the one Docker Desktop shows.
 
 On the CPU:
 
