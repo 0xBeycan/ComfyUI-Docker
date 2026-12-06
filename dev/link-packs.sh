@@ -9,6 +9,9 @@
 set -u
 shopt -s nullglob
 
+# pytest-testmon opens TESTMON_DATAFILE with sqlite, which does not create the folder (README: one file per pack).
+mkdir -p /cache/testmon
+
 nodes=/opt/ComfyUI/custom_nodes
 baked=/opt/ComfyUI/custom_nodes.baked
 
