@@ -4,7 +4,7 @@
 
 # Folders. cd<x> goes to ComfyUI's data side on the volume (--base-directory); xcd<x> goes to the same
 # folder under the image's own ComfyUI.
-for _entry in c: n:custom_nodes m:models l:models/loras md:models/diffusion_models mv:models/vae \
+for _entry in c: n:custom_nodes m:models ml:models/loras md:models/diffusion_models mv:models/vae \
     mt:models/text_encoders mc:models/checkpoints mu:models/upscale_models o:output; do
     # shellcheck disable=SC2139  # expanded here on purpose: one alias per folder
     alias "cd${_entry%%:*}=cd \"\${COMFYUI_BASE:-/workspace/ComfyUI}/${_entry#*:}\""
@@ -64,7 +64,7 @@ Folders (xcd... goes to the same folder under /opt/ComfyUI, the image's own Comf
   cdc   xcdc      /workspace/ComfyUI
   cdn   xcdn      .../custom_nodes
   cdm   xcdm      .../models
-  cdl   xcdl      .../models/loras
+  cdml  xcdml     .../models/loras
   cdmd  xcdmd     .../models/diffusion_models
   cdmv  xcdmv     .../models/vae
   cdmt  xcdmt     .../models/text_encoders

@@ -95,7 +95,7 @@ fi
 
 echo "== the shell shortcuts load in an interactive bash"
 # (bash -i without a terminal prints two job-control notices first)
-if ! bash -ic 'type cdc cdmd xcdn cdw wr logs gpu dus comfy-restart nup stats q startup aliases >/dev/null'; then
+if ! bash -ic 'type cdc cdmd cdml xcdml xcdn cdw wr logs gpu dus comfy-restart nup stats q startup aliases >/dev/null'; then
     echo "FAIL: a shell shortcut is missing"
     exit 1
 fi
