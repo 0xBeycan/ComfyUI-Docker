@@ -21,14 +21,19 @@ on Apple Silicon. README.md describes what is in them and the contract child ima
   `ui` build under emulation).
 - Scripts in the image: bash (`rootfs/**/*.sh`, `rootfs/api/usr/local/bin/comfyui`) and Python 3.14
   stdlib only (`rootfs/api/usr/local/bin/node-install`).
+- `dev/` is the node pack development environment (README, "Developing node packs"): a thin image `FROM` a
+  released `mac` or `ui` tag, built locally by compose and never pushed. Its base tags move with each release.
 
 ## Checks
 
 Run from the repo root before every commit:
 
 ```sh
-docker run --rm -v "$PWD:/mnt" -w /mnt koalaman/shellcheck:stable rootfs/api/start.sh rootfs/api/usr/local/bin/comfyui rootfs/api/etc/comfyui-docker/bashrc rootfs/ui/start.d/*.sh tests/*.sh
+docker run --rm -v "$PWD:/mnt" -w /mnt koalaman/shellcheck:stable rootfs/api/start.sh rootfs/api/usr/local/bin/comfyui rootfs/api/etc/comfyui-docker/bashrc rootfs/ui/start.d/*.sh tests/*.sh dev/link-packs.sh
 docker run --rm -i -v "$PWD/.hadolint.yaml:/.config/hadolint.yaml" hadolint/hadolint < Dockerfile
+docker run --rm -i -v "$PWD/.hadolint.yaml:/.config/hadolint.yaml" hadolint/hadolint < dev/Dockerfile
+UI_PASSWORD=checkcheckcheck docker compose -f dev/compose.yaml config -q
+UI_PASSWORD=checkcheckcheck docker compose -f dev/compose.yaml -f dev/compose.nvidia.yaml config -q
 uvx ruff check --target-version py314 rootfs/api/usr/local/bin/node-install rootfs/api/usr/local/bin/comfyui-extras-for rootfs/api/opt/comfyui_docker
 docker buildx bake --print >/dev/null
 docker buildx bake --print mac mac-test >/dev/null

@@ -1,0 +1,14 @@
+# Linux and Windows (WSL 2 backend) with an NVIDIA GPU: the ui image of the same release, with every GPU.
+# Linux needs the NVIDIA Container Toolkit. Used on top of compose.yaml.
+services:
+  comfyui:
+    build:
+      args:
+        BASE_IMAGE: beycanai/comfyui:ui-1.1.0-comfyui0.47.0-py3.14-torch2.15.0-cu134
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]

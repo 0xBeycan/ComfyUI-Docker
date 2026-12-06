@@ -132,6 +132,41 @@ On the CPU:
   weights. All of it must fit in the memory Docker Desktop gives its VM (Settings > Resources).
 - The `gpu` shortcut has no `nvidia-smi` to run.
 
+## Developing node packs
+
+`dev/` runs one ComfyUI for developing node packs, with every pack repo next to this one loaded from its working
+copy (whatever branch is checked out). Clone your packs into the folder that holds this repo:
+
+```
+packs/
+  ComfyUI-Docker/
+  ComfyUI-MyPack/
+  ComfyUI-OtherPack/
+```
+
+A folder there with an `__init__.py` at its root is a node pack. At start it is linked into ComfyUI as
+`custom_nodes/<its name in lower case>`; a pack the image bakes under that name is set aside inside the container,
+and the working copy's `requirements.txt` is installed. Pack updates at start are off. Nothing is written into the
+pack repos: bytecode, pytest, ruff and uv caches go to a Docker volume.
+
+```sh
+cd ComfyUI-Docker/dev
+cp .env.example .env        # set UI_PASSWORD; on an NVIDIA GPU host, uncomment COMPOSE_FILE
+docker compose up -d --build
+docker compose exec -w /work/ComfyUI-MyPack comfyui python -m pytest tests
+docker compose down         # add -v to delete its volumes too
+```
+
+| Host | Base image |
+| --- | --- |
+| Mac (Apple Silicon), ARM Linux | `mac`, CPU (see [Mac](#mac)) |
+| Linux, Windows with an NVIDIA GPU | `ui`, with every GPU (`compose.nvidia.yaml`); Linux needs the NVIDIA Container Toolkit, Windows Docker Desktop's WSL 2 backend |
+
+On Windows keep the repos in the WSL file system, not under `C:\`, for bind-mount speed. ComfyUI is on
+`http://localhost:8188`, the file manager on 8080, the terminals on 8888, all bound to `127.0.0.1`. The dev image adds
+Node 26 and pytest with pytest-testmon; give each pack its own testmon file
+(`-e TESTMON_DATAFILE=/cache/testmon/<pack>`). `PACKS_DIR` in `.env` points elsewhere than the parent folder.
+
 ## Building on these images
 
 ```dockerfile

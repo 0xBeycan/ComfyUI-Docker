@@ -1,0 +1,33 @@
+# Node pack development: one ComfyUI from this repo's image, with every pack repo in PACKS_DIR (by default the
+# folder that holds this repo) loaded from its working copy. README.md, "Developing node packs".
+# Mac (Apple Silicon) and ARM Linux: this file alone. Linux and Windows with an NVIDIA GPU: add
+# compose.nvidia.yaml (COMPOSE_FILE in .env, see .env.example).
+name: comfyui-dev
+
+services:
+  comfyui:
+    build:
+      context: .
+      args:
+        BASE_IMAGE: beycanai/comfyui:mac-1.1.0-comfyui0.47.0-py3.14-torch2.15.0-cpu
+    init: true
+    environment:
+      UI_PASSWORD: ${UI_PASSWORD:?set UI_PASSWORD (12 or more characters) in dev/.env}
+      NODES_AUTO_UPDATE: "0"
+      # Bytecode, test and lint caches go to the cache volume, never into the pack repos.
+      PYTHONPYCACHEPREFIX: /cache/pycache
+      PYTEST_ADDOPTS: -p no:cacheprovider
+      RUFF_CACHE_DIR: /cache/ruff
+      UV_CACHE_DIR: /cache/uv
+    volumes:
+      - ${PACKS_DIR:-../..}:/work
+      - workspace:/workspace
+      - cache:/cache
+    ports:
+      - 127.0.0.1:8188:8188
+      - 127.0.0.1:8080:8080
+      - 127.0.0.1:8888:8888
+
+volumes:
+  workspace:
+  cache:
