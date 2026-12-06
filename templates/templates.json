@@ -1,0 +1,14 @@
+{
+  "runpod": [
+    {"id": "2oylbe2a2j", "name": "ComfyUI v{comfyui}", "flavor": "ui"},
+    {"id": "ovtpztyrbt", "name": "ComfyAPI v{comfyui}", "flavor": "api"},
+    {"id": "1xzj77cuow", "name": "ComfyUI {comfyui} (beycanai/comfyui UI)", "flavor": "ui", "readme": "templates/ui.md"},
+    {"id": "6r645chau4", "name": "ComfyUI API {comfyui} (beycanai/comfyui API)", "flavor": "api", "readme": "templates/api.md"}
+  ],
+  "vast": [
+    {"name": "ComfyUI v{comfyui}", "flavor": "ui"},
+    {"name": "ComfyAPI v{comfyui}", "flavor": "api"},
+    {"name": "ComfyUI {comfyui} (beycanai/comfyui UI)", "flavor": "ui", "readme": "templates/ui.md"},
+    {"name": "ComfyUI API {comfyui} (beycanai/comfyui API)", "flavor": "api", "readme": "templates/api.md"}
+  ]
+}

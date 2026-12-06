@@ -4,9 +4,12 @@ ComfyUI core for API use: no frontend, no Manager, SSH only. Meant for running w
 a base image for your own apps.
 Source, full documentation and issues: https://github.com/0xBeycan/ComfyUI-Docker
 
+This template moves to every new release; to stay on a version, copy the template to your own account or pin
+the image tag (tags are permanent on Docker Hub).
+
 ## What is inside
 
-- ComfyUI 0.47.0, Python 3.14, torch 2.15.0 on CUDA 13.4, one venv in `/opt/venv`.
+- ComfyUI {comfyui}, Python {python}, torch {torch} on CUDA {cuda}, one venv in `/opt/venv`.
 - SageAttention 2.2 built for this stack: kernels for compute capability 8.0, 8.6, 8.9 and 12.0 (Ampere, Ada,
   RTX 50 and RTX PRO Blackwell); not 9.0 (H100, H200) or 10.0 (B200, B300).
 - Node packs: ComfyUI-BCNodes, ComfyUI-BCVideoNodes, ComfyUI-ConvRot-ControlNet.

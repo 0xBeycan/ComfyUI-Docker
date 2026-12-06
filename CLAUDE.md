@@ -19,20 +19,38 @@ on Apple Silicon. README.md describes what is in them and the contract child ima
 - A release comes last. The commit that bumps `VERSION`, or any pin that is part of the image tag
   (`COMFYUI_VERSION`, `PYTHON_VERSION`'s minor, `TORCH_VERSION`, `TORCH_CUDA`), also brings everything that
   names or describes the version up to date: README.md (its example tags, every changed env, port or
-  behaviour), `dev/` (its base tags), this file. `.github/doc-tags.sh` checks that every tag README.md and
-  `dev/` name is this version's: it is in the Checks below, CI's `docs` job runs it when the image files
-  change (a README.md or `dev/` edit alone starts no workflow), and the release job runs it again and refuses
-  before adding any tag. Then a GitHub release `vX.Y.Z` (equal to `VERSION`), published once main's build of
+  behaviour), `dev/` (its base tags), `templates/ui.md` and `templates/api.md` (what they say of the image),
+  this file. The template names in `templates/templates.json` and the READMEs in `templates/` name the ComfyUI,
+  Python, torch and CUDA versions only through the placeholders `{comfyui}`, `{python}` (the minor), `{torch}`
+  and `{cuda}`, which the release fills in (below). `.github/doc-tags.sh` checks that every tag README.md and
+  `dev/` name is this version's and that `templates/*.md` write none of those four versions out (placeholders
+  only): it is in the Checks below, CI's `docs` job runs it when the image files change (a README.md, `dev/`
+  or `templates/` edit alone starts no workflow), and the release job runs it again and refuses before adding
+  any tag. Then a GitHub release `vX.Y.Z` (equal to `VERSION`), published once main's build of
   that commit is green and the rc images are tested (`dev/` on `mac-rc`, below):
   `gh release create vX.Y.Z --target main`. It builds nothing: it checks that the three rc images come
   from the release's commit, or from an earlier one with the same image files, adds the version tags to them
   as unchanged copies, and puts that commit's README.md on the Docker Hub page; a README change after the
   release reaches Docker Hub only with the next one. Pre-releases are not used; a bare tag push builds
   nothing. Right after the release, the RunPod and vast.ai templates move to its tags (they cannot before:
-  the tags do not exist yet): the owner's private ones and the public ones ("ComfyUI 0.47.0 (beycanai/comfyui
-  UI)", "ComfyUI API 0.47.0 (beycanai/comfyui API)"). The public templates' README is `templates/ui.md` and
-  `templates/api.md`, kept true for the release: vast.ai takes it with `--readme` (every edit gives the template
-  a new id; delete the old one), RunPod's is pasted in its console. Public templates carry no secret.
+  the tags do not exist yet), on their own, so the release is the only manual step:
+  `.github/workflows/templates.yml` runs when the release's build run succeeds and runs `.github/templates.py`
+  from main as it is then. It takes the tags and the four versions from `docker-bake.hcl` at the release tag,
+  checks the tags are on Docker Hub, and takes `templates/templates.json` and the READMEs from the release tag
+  too (from the checked-out tree for a tag that predates `templates/`), so a README change after the release
+  reaches the templates only with the next one. It refuses before reading any template if a name or README
+  writes a version out or has an unknown placeholder, reads every template in `templates/templates.json` (the
+  owner's private ones and the public ones, "ComfyUI {comfyui} (beycanai/comfyui UI)", "ComfyUI API {comfyui}
+  (beycanai/comfyui API)"), and moves them, changing only the name, the image tag and, for a public one, the
+  README. A template already there is left alone, and so is one on a newer version in a release's run (a manual
+  run may move it back). vast.ai finds a template by its name on any version; an edit makes a new template with
+  a new id, so the old one is deleted once the new one reads back with its name on the tag; a name a failed run
+  left with two, one made from the other, loses the older before the newer moves. A manual run is the
+  workflow's workflow_dispatch (a version; `dry_run`, on by default, only prints what would change; it never
+  cancels a release's run), taking the script from the ref it is started on; locally `.github/templates.py
+  X.Y.Z` prints it too (`--apply` changes) with `RUNPOD_API_KEY` and `VAST_API_KEY` set, the repo secrets CI
+  uses. The keys never follow a redirect, and an error prints only its HTTP status, never a response. Public
+  templates carry no secret.
 - Scripts in the image: bash (`rootfs/**/*.sh`, `rootfs/api/usr/local/bin/comfyui`) and Python 3.14
   stdlib only (`rootfs/api/usr/local/bin/node-install`).
 - `dev/` is the node pack development environment (README, "Developing node packs"): a thin image `FROM` the
@@ -51,7 +69,8 @@ docker run --rm -i -v "$PWD/.hadolint.yaml:/.config/hadolint.yaml" hadolint/hado
 docker run --rm -i -v "$PWD/.hadolint.yaml:/.config/hadolint.yaml" hadolint/hadolint < dev/Dockerfile
 docker compose -f dev/compose.yaml config -q
 docker compose -f dev/compose.yaml -f dev/compose.nvidia.yaml config -q
-uvx ruff check --target-version py314 rootfs/api/usr/local/bin/node-install rootfs/api/usr/local/bin/comfyui-extras-for rootfs/api/opt/comfyui_docker
+docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:latest -color
+uvx ruff check --target-version py314 rootfs/api/usr/local/bin/node-install rootfs/api/usr/local/bin/comfyui-extras-for rootfs/api/opt/comfyui_docker .github/templates.py
 docker buildx bake --print >/dev/null
 docker buildx bake --print mac mac-test >/dev/null
 .github/doc-tags.sh

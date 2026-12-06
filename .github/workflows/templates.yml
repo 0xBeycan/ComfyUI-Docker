@@ -1,0 +1,66 @@
+name: templates
+
+# Moves the RunPod and vast.ai templates in templates/templates.json to a release's image tags, names and README
+# (.github/templates.py). It runs when the build workflow's run for a published release succeeds: that run's
+# release job adds the version tags, so they exist only then, and it never moves a template back from a newer
+# version (a re-run of an older release). A manual run moves them to any released version, an older one too;
+# with dry_run (the default) it only prints what it would change. The tags and versions come from
+# docker-bake.hcl at the release tag, and so do the data file and the public templates' README (templates/ui.md,
+# templates/api.md), from this run's commit for a tag that predates templates/; the script comes from this run's
+# commit: main as it is when a release's run starts, the chosen ref for a manual run.
+on:
+  workflow_run:
+    workflows: [build]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Released version (X.Y.Z)
+        required: true
+        type: string
+      dry_run:
+        description: Only print what would change
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  templates:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.event == 'release' && github.event.workflow_run.conclusion == 'success')
+    # On the job, so the skipped runs every other build completion starts never wait in or displace it. One group
+    # per event: a group keeps one pending run and the next one replaces it, so a manual run never cancels a
+    # release's pending run.
+    concurrency:
+      group: templates-${{ github.event_name }}
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # All tags: the image tags, versions, data file and READMEs come from the release tag.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: false
+      - name: Move the templates
+        env:
+          RUNPOD_API_KEY: ${{ secrets.RUNPOD_API_KEY }}
+          VAST_API_KEY: ${{ secrets.VAST_API_KEY }}
+          # A release's run has the release tag (vX.Y.Z) as its head branch.
+          RELEASE_TAG: ${{ github.event.workflow_run.head_branch }}
+          INPUT_VERSION: ${{ inputs.version }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = workflow_run ]; then
+            set -- "${RELEASE_TAG#v}" --apply --forward-only
+          elif [ "$DRY_RUN" = false ]; then
+            set -- "$INPUT_VERSION" --apply
+          else
+            set -- "$INPUT_VERSION"
+          fi
+          uv run --no-project --python 3.14 .github/templates.py "$@"
