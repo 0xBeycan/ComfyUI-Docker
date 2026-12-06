@@ -9,12 +9,11 @@ services:
     build:
       context: .
       args:
-        BASE_IMAGE: beycanai/comfyui:mac-1.1.0-comfyui0.47.0-py3.14-torch2.15.0-cpu
+        BASE_IMAGE: beycanai/comfyui:mac-1.2.0-comfyui0.47.0-py3.14-torch2.15.0-cpu
     init: true
     environment:
-      # No password locally: ComfyUI listens directly and is published on 127.0.0.1 only. Without UI_PASSWORD the
-      # image's password layer, file manager and web terminals stay off; a shell is `docker compose exec comfyui bash`.
-      COMFYUI_LISTEN: 0.0.0.0
+      # No password locally (the ports below are on 127.0.0.1 only): ComfyUI, the file manager and the terminals.
+      UI_AUTH: "off"
       NODES_AUTO_UPDATE: "0"
       # Bytecode, test and lint caches go to the cache volume, never into the pack repos.
       PYTHONPYCACHEPREFIX: /cache/pycache
@@ -26,7 +25,9 @@ services:
       - workspace:/workspace
       - cache:/cache
     ports:
-      - 127.0.0.1:8188:18188
+      - 127.0.0.1:8188:8188
+      - 127.0.0.1:8080:8080
+      - 127.0.0.1:8888:8888
 
 volumes:
   workspace:
