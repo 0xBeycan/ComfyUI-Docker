@@ -74,6 +74,15 @@ if [[ $flavor == ui ]]; then
     fi
     /opt/jupyter/bin/jupyter-notebook --version
     bash -n /start.d/50-ui.sh
+    echo "== default frontend settings: written where the user has no value, a user's own choice kept"
+    settings_base=$(mktemp -d)
+    settings=$settings_base/user/default/comfy.settings.json
+    COMFYUI_BASE=$settings_base bash /start.d/40-ui-settings.sh
+    python -c "import json, sys; assert json.load(open(sys.argv[1]))['pysssss.SnapToGrid'] is True" "$settings"
+    echo '{"pysssss.SnapToGrid": false}' >"$settings"
+    COMFYUI_BASE=$settings_base bash /start.d/40-ui-settings.sh
+    python -c "import json, sys; assert json.load(open(sys.argv[1]))['pysssss.SnapToGrid'] is False" "$settings"
+    rm -rf "$settings_base"
     echo "== xterm.js for the bottom panel's terminals, with no *.js name (ComfyUI would import it)"
     vendor=/opt/comfyui_docker/web/vendor
     test -f "$vendor/xterm/lib/xterm.mjs"

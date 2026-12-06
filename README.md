@@ -6,7 +6,7 @@ plus a [Mac image](#mac) for local development.
 | Image | What is in it |
 |---|---|
 | `beycanai/comfyui:api-*` | ComfyUI core, API only (no frontend, no Manager), with [ComfyUI-BCNodes](https://github.com/0xBeycan/ComfyUI-BCNodes), [ComfyUI-BCVideoNodes](https://github.com/0xBeycan/ComfyUI-BCVideoNodes) and [ComfyUI-ConvRot-ControlNet](https://github.com/0xBeycan/ComfyUI-ConvRot-ControlNet). SSH. |
-| `beycanai/comfyui:ui-*` | `FROM` the API image, plus the ComfyUI frontend, ComfyUI-Manager, [Resolution Master](https://github.com/Azornes/Comfyui-Resolution-Master), a file manager ([FileBrowser Quantum](https://github.com/gtsteffaniak/filebrowser)) and web terminals ([Jupyter Notebook](https://github.com/jupyter/notebook)), also in ComfyUI's bottom panel ([xterm.js](https://github.com/xtermjs/xterm.js)), behind one password. |
+| `beycanai/comfyui:ui-*` | `FROM` the API image, plus the ComfyUI frontend, ComfyUI-Manager, [Resolution Master](https://github.com/Azornes/Comfyui-Resolution-Master), a file manager ([FileBrowser Quantum](https://github.com/gtsteffaniak/filebrowser)) and web terminals ([Jupyter Notebook](https://github.com/jupyter/notebook)), also in ComfyUI's bottom panel ([xterm.js](https://github.com/xtermjs/xterm.js)), behind one password. "Always snap to grid" is on unless the user has set it. |
 | `beycanai/comfyui:mac-*` | The UI image for Apple Silicon Macs, for local development: linux/arm64 (no emulation), torch on the CPU. |
 
 Tags: `<api|ui|mac>-<image version>-comfyui<version>-py<python minor>-torch<version>-<cuda|cpu>`, for example
