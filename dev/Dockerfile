@@ -20,28 +20,33 @@ RUN case "$TARGETARCH" in \
     && tar -xzf /tmp/node.tar.gz -C /usr/local --strip-components=1 --no-same-owner \
     && rm /tmp/node.tar.gz
 
-# chrome-headless-shell (packs' UI tests, run against this ComfyUI's real frontend): Chrome for Testing's build for the
-# target architecture, pinned by sha256, with the system libraries it loads that the image lacks and a font.
-ARG CHROME_VERSION=158.0.8127.107
-ARG CHROME_SHA256_ARM64=efa5fb5763113b9ef27ca815ec53550e20626c033681a59a7f00bbbde7a59bcd
-ARG CHROME_SHA256_AMD64=a471489f6d63a8bf235009d2a74f4465e9adff3c79eb8620602775a284b999af
+# pnpm (packs' JavaScript tooling: TypeScript, Vitest, Playwright, each pinned in the pack's own lockfile): the
+# official standalone build for the target architecture, pinned by sha256. Its package store and Playwright's
+# browsers live in the cache volume, downloaded once for every pack; a pack's node_modules lives in a volume of its
+# own, never in the pack folder (README.md, "Developing node packs").
+ARG PNPM_VERSION=12.26.0
+ARG PNPM_SHA256_ARM64=321767eb7939c3d09577fed77d1c0c1b0802b690000f301382ea0b9297e01c2e
+ARG PNPM_SHA256_AMD64=1b27412c9d86763b5722a6e563c34f894e9ddcfa8f613d8778a476633b4e4402
 RUN case "$TARGETARCH" in \
-        arm64) platform=linux-arm64; sha=$CHROME_SHA256_ARM64 ;; \
-        amd64) platform=linux64; sha=$CHROME_SHA256_AMD64 ;; \
+        arm64) arch=arm64; sha=$PNPM_SHA256_ARM64 ;; \
+        amd64) arch=x64; sha=$PNPM_SHA256_AMD64 ;; \
         *) echo "unsupported architecture: $TARGETARCH" >&2; exit 1 ;; \
     esac \
-    && apt-get update \
+    && curl -fsSL -o /tmp/pnpm.tar.gz "https://github.com/pnpm/pnpm/releases/download/v${PNPM_VERSION}/pnpm-linux-${arch}.tar.gz" \
+    && echo "$sha  /tmp/pnpm.tar.gz" | sha256sum -c - \
+    && mkdir /opt/pnpm \
+    && tar -xzf /tmp/pnpm.tar.gz -C /opt/pnpm --no-same-owner \
+    && ln -s /opt/pnpm/pnpm /usr/local/bin/pnpm \
+    && rm /tmp/pnpm.tar.gz
+ENV pnpm_config_store_dir=/cache/pnpm-store \
+    PLAYWRIGHT_BROWSERS_PATH=/cache/ms-playwright
+
+# The system libraries the Chromium of a pack's Playwright loads that the image lacks, and a font; the browser itself
+# comes with the pack's Playwright version (`pnpm exec playwright install chromium`).
+RUN apt-get update \
     && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
         libnss3 libnspr4 libatk1.0-0t64 libxcomposite1 libxdamage1 libatspi2.0-0t64 fonts-liberation \
-    && rm -rf /var/lib/apt/lists/* \
-    && curl -fsSL -o /tmp/chrome.zip \
-        "https://storage.googleapis.com/chrome-for-testing-public/${CHROME_VERSION}/${platform}/chrome-headless-shell-${platform}.zip" \
-    && echo "$sha  /tmp/chrome.zip" | sha256sum -c - \
-    && python3 -m zipfile -e /tmp/chrome.zip /opt \
-    && mv "/opt/chrome-headless-shell-${platform}" /opt/chrome-headless-shell \
-    && chmod +x /opt/chrome-headless-shell/chrome-headless-shell \
-    && ln -s /opt/chrome-headless-shell/chrome-headless-shell /usr/local/bin/chrome-headless-shell \
-    && rm /tmp/chrome.zip
+    && rm -rf /var/lib/apt/lists/*
 
 # pytest and pytest-testmon in ComfyUI's venv (/opt/venv), under the image's constraints.
 ARG PYTEST_VERSION=9.2.0

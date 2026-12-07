@@ -160,6 +160,16 @@ docker compose exec -w /work/ComfyUI-MyPack comfyui python -m pytest tests
 docker compose down         # add -v to delete its volumes too
 ```
 
+A pack with JavaScript tooling (a `package.json`: TypeScript, Vitest, Playwright) runs it in a container of its own
+that is deleted when it ends, with its `node_modules` in a volume named after the pack, so it never lands in the
+pack folder and two packs' checks never share a container or a port. The container links the packs as above and
+runs the command instead of ComfyUI:
+
+```sh
+docker compose run --rm -v mypack-node-modules:/work/ComfyUI-MyPack/node_modules -w /work/ComfyUI-MyPack comfyui pnpm install
+docker compose run --rm -v mypack-node-modules:/work/ComfyUI-MyPack/node_modules -w /work/ComfyUI-MyPack comfyui pnpm test
+```
+
 | Host | Base image |
 | --- | --- |
 | Mac (Apple Silicon), ARM Linux | `mac`, CPU (see [Mac](#mac)) |
@@ -169,8 +179,8 @@ On Windows keep the repos in the WSL file system, not under `C:\`, for bind-moun
 `http://localhost:8188`, the file manager on 8189 (`UI_FILES_PORT`, above 8188 so that Docker Desktop shows
 ComfyUI's port first) and the terminals on 8888, with no password (`UI_AUTH=off`): the ports are published on
 `127.0.0.1` only. The dev image adds
-Node 26, chrome-headless-shell (UI tests against this ComfyUI's frontend) and pytest with pytest-testmon; give each
-pack its own testmon file
+Node 26, pnpm (its package store and Playwright's browsers in the cache volume, the libraries Playwright's Chromium
+loads) and pytest with pytest-testmon; give each pack its own testmon file
 (`-e TESTMON_DATAFILE=/cache/testmon/<pack>`). `PACKS_DIR` in `.env` points elsewhere than the parent folder.
 
 ## Building on these images
