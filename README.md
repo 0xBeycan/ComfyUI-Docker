@@ -169,7 +169,8 @@ On Windows keep the repos in the WSL file system, not under `C:\`, for bind-moun
 `http://localhost:8188`, the file manager on 8189 (`UI_FILES_PORT`, above 8188 so that Docker Desktop shows
 ComfyUI's port first) and the terminals on 8888, with no password (`UI_AUTH=off`): the ports are published on
 `127.0.0.1` only. The dev image adds
-Node 26 and pytest with pytest-testmon; give each pack its own testmon file
+Node 26, chrome-headless-shell (UI tests against this ComfyUI's frontend) and pytest with pytest-testmon; give each
+pack its own testmon file
 (`-e TESTMON_DATAFILE=/cache/testmon/<pack>`). `PACKS_DIR` in `.env` points elsewhere than the parent folder.
 
 ## Building on these images

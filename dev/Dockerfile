@@ -20,6 +20,29 @@ RUN case "$TARGETARCH" in \
     && tar -xzf /tmp/node.tar.gz -C /usr/local --strip-components=1 --no-same-owner \
     && rm /tmp/node.tar.gz
 
+# chrome-headless-shell (packs' UI tests, run against this ComfyUI's real frontend): Chrome for Testing's build for the
+# target architecture, pinned by sha256, with the system libraries it loads that the image lacks and a font.
+ARG CHROME_VERSION=158.0.8127.107
+ARG CHROME_SHA256_ARM64=efa5fb5763113b9ef27ca815ec53550e20626c033681a59a7f00bbbde7a59bcd
+ARG CHROME_SHA256_AMD64=a471489f6d63a8bf235009d2a74f4465e9adff3c79eb8620602775a284b999af
+RUN case "$TARGETARCH" in \
+        arm64) platform=linux-arm64; sha=$CHROME_SHA256_ARM64 ;; \
+        amd64) platform=linux64; sha=$CHROME_SHA256_AMD64 ;; \
+        *) echo "unsupported architecture: $TARGETARCH" >&2; exit 1 ;; \
+    esac \
+    && apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+        libnss3 libnspr4 libatk1.0-0t64 libxcomposite1 libxdamage1 libatspi2.0-0t64 fonts-liberation \
+    && rm -rf /var/lib/apt/lists/* \
+    && curl -fsSL -o /tmp/chrome.zip \
+        "https://storage.googleapis.com/chrome-for-testing-public/${CHROME_VERSION}/${platform}/chrome-headless-shell-${platform}.zip" \
+    && echo "$sha  /tmp/chrome.zip" | sha256sum -c - \
+    && python3 -m zipfile -e /tmp/chrome.zip /opt \
+    && mv "/opt/chrome-headless-shell-${platform}" /opt/chrome-headless-shell \
+    && chmod +x /opt/chrome-headless-shell/chrome-headless-shell \
+    && ln -s /opt/chrome-headless-shell/chrome-headless-shell /usr/local/bin/chrome-headless-shell \
+    && rm /tmp/chrome.zip
+
 # pytest and pytest-testmon in ComfyUI's venv (/opt/venv), under the image's constraints.
 ARG PYTEST_VERSION=9.2.0
 ARG PYTEST_TESTMON_VERSION=2.4.1
