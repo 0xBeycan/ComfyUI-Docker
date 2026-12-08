@@ -154,21 +154,32 @@ pack repos: bytecode, pytest, ruff and uv caches go to a Docker volume.
 
 ```sh
 cd ComfyUI-Docker/dev
-cp .env.example .env        # only on an NVIDIA GPU host: uncomment COMPOSE_FILE there
+cp .env.example .env        # on an NVIDIA GPU host: switch COMPOSE_FILE there to the NVIDIA line
+./packs.sh                  # the packs' node_modules volumes (below); again after adding a pack with a package.json
 docker compose up -d --build
 docker compose exec -w /work/ComfyUI-MyPack comfyui python -m pytest tests
 docker compose down         # add -v to delete its volumes too
 ```
 
-A pack with JavaScript tooling (a `package.json`: TypeScript, Vitest, Playwright) runs it in a container of its own
-that is deleted when it ends, with its `node_modules` in a volume named after the pack, so it never lands in the
-pack folder and two packs' checks never share a container or a port. The container links the packs as above and
-runs the command instead of ComfyUI:
+A pack with JavaScript tooling (a `package.json`: TypeScript, Vitest, Playwright) keeps its `node_modules` in a
+volume named after the pack (`ComfyUI-MyPack`: `mypack-node-modules`), so it never lands in the pack folder.
+`packs.sh` finds those packs and writes `compose.packs.yaml` (git-ignored), which mounts each volume into the
+service: ComfyUI, VS Code and the one-off containers below all see it. The checks run in a container of their own
+that is deleted when it ends, so two packs' checks never share a container or a port. It links the packs as above
+and runs the command instead of ComfyUI:
 
 ```sh
-docker compose run --rm -v mypack-node-modules:/work/ComfyUI-MyPack/node_modules -w /work/ComfyUI-MyPack comfyui pnpm install
-docker compose run --rm -v mypack-node-modules:/work/ComfyUI-MyPack/node_modules -w /work/ComfyUI-MyPack comfyui pnpm test
+docker compose run --rm -w /work/ComfyUI-MyPack comfyui pnpm install
+docker compose run --rm -w /work/ComfyUI-MyPack comfyui pnpm test
 ```
+
+**VS Code** (Mac and ARM Linux): open this repo's folder and run *Dev Containers: Reopen in Container*.
+`.devcontainer/` runs `packs.sh`, starts the dev service with `compose.yaml` and `compose.packs.yaml`, and opens
+`/work`, every pack in one window, with the Python and TypeScript tooling of the image. Closing the window stops
+the service; a pack added later needs *Rebuild Container*. Your own extensions go into VS Code's
+`dev.containers.defaultExtensions` setting, not into this repo. While VS Code holds the service, use `docker compose
+exec`, not `up`: `up` would create it again with compose's own settings. On an NVIDIA host, start it with compose
+(above) and use *Dev Containers: Attach to Running Container*.
 
 | Host | Base image |
 | --- | --- |

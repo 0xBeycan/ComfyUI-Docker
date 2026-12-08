@@ -1,0 +1,22 @@
+{
+  "name": "ComfyUI node packs (dev)",
+  "initializeCommand": ["bash", "${localWorkspaceFolder}/dev/packs.sh"],
+  "dockerComposeFile": ["../dev/compose.yaml", "../dev/compose.packs.yaml"],
+  "service": "comfyui",
+  "workspaceFolder": "/work",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "ms-python.python",
+        "ms-python.vscode-pylance",
+        "oxc.oxc-vscode",
+        "TypeScriptTeam.native-preview"
+      ],
+      "settings": {
+        "python.defaultInterpreterPath": "/opt/venv/bin/python",
+        "python.analysis.extraPaths": ["/opt/ComfyUI"],
+        "js/ts.experimental.useTsgo": true
+      }
+    }
+  }
+}

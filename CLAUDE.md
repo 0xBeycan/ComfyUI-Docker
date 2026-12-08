@@ -58,17 +58,23 @@ on Apple Silicon. README.md describes what is in them and the contract child ima
   commit that bumps `VERSION` (above), so from that commit until the release they name tags that do not exist
   yet: in that window build it on the rc image,
   `docker compose build --build-arg BASE_IMAGE=beycanai/comfyui:mac-rc && docker compose up -d`.
+- VS Code's configuration for the dev service is `.devcontainer/devcontainer.json`: it runs `dev/packs.sh` on the
+  host before every start, which writes the packs' `node_modules` volumes into the git-ignored
+  `dev/compose.packs.yaml` (README, "Developing node packs"). It names no pack and carries only the image's tooling;
+  a user's own extensions belong in their VS Code settings. `dev/packs.sh` runs on the host, macOS's bash 3.2 too.
 
 ## Checks
 
 Run from the repo root before every commit:
 
 ```sh
-docker run --rm -v "$PWD:/mnt" -w /mnt koalaman/shellcheck:stable rootfs/api/start.sh rootfs/api/usr/local/bin/comfyui rootfs/api/etc/comfyui-docker/bashrc rootfs/ui/start.d/*.sh tests/*.sh dev/link-packs.sh .github/doc-tags.sh
+docker run --rm -v "$PWD:/mnt" -w /mnt koalaman/shellcheck:stable rootfs/api/start.sh rootfs/api/usr/local/bin/comfyui rootfs/api/etc/comfyui-docker/bashrc rootfs/ui/start.d/*.sh tests/*.sh dev/link-packs.sh dev/packs.sh .github/doc-tags.sh
 docker run --rm -i -v "$PWD/.hadolint.yaml:/.config/hadolint.yaml" hadolint/hadolint < Dockerfile
 docker run --rm -i -v "$PWD/.hadolint.yaml:/.config/hadolint.yaml" hadolint/hadolint < dev/Dockerfile
+/bin/bash dev/packs.sh
 docker compose -f dev/compose.yaml config -q
 docker compose -f dev/compose.yaml -f dev/compose.nvidia.yaml config -q
+docker compose -f dev/compose.yaml -f dev/compose.packs.yaml config -q
 docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:latest -color
 uvx ruff check --target-version py314 rootfs/api/usr/local/bin/node-install rootfs/api/usr/local/bin/comfyui-extras-for rootfs/api/opt/comfyui_docker .github/templates.py
 docker buildx bake --print >/dev/null
