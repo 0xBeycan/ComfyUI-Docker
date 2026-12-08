@@ -4,8 +4,14 @@
 # A folder of /work with an __init__.py at its root is a ComfyUI node pack. It is linked as
 # /opt/ComfyUI/custom_nodes/<its name in lower case> (ComfyUI-Manager leaves a linked pack alone). A pack the image
 # bakes under that name is moved to /opt/ComfyUI/custom_nodes.baked first, inside this container only, so ComfyUI
-# loads the working copy. Each working copy's requirements.txt is installed into ComfyUI's venv on every start.
-# Nothing is written into /work.
+# loads the working copy.
+#
+# Then the packs' Python dependencies go into ComfyUI's venv, on every start. A pack with a uv.lock: at the versions
+# it pins, as its CI installs them (uv export --locked), with its extras and uv's default dev group, its test
+# dependencies. A pack without one, or whose uv.lock is out of step with its pyproject.toml: its requirements.txt.
+# Every pack's go in one install, so two packs that pin one package at different versions fail it with uv's message
+# instead of the later one winning unseen; then each pack's is installed on its own, in folder order, and the last
+# pack's versions stay. Nothing is written into /work.
 set -u
 shopt -s nullglob
 
@@ -14,8 +20,11 @@ mkdir -p /cache/testmon
 
 nodes=/opt/ComfyUI/custom_nodes
 baked=/opt/ComfyUI/custom_nodes.baked
+exports=$(mktemp -d)
+trap 'rm -rf "$exports"' EXIT
 
 found=0
+reqs=()
 for init in /work/*/__init__.py; do
     src=${init%/__init__.py}
     name=${src##*/}
@@ -32,8 +41,30 @@ for init in /work/*/__init__.py; do
         ln -s "$src" "$dest"
     fi
     echo "[dev] $name: loaded from $src"
+    if [[ -f $src/uv.lock ]]; then
+        if uv export --project "$src" --locked --no-emit-project --all-extras --quiet > "$exports/$name.txt"; then
+            reqs+=("$exports/$name.txt")
+            echo "[dev] $name: dependencies from its uv.lock"
+            continue
+        fi
+        echo "[dev] WARNING: $name: uv.lock is out of step with pyproject.toml (run uv lock in the pack); its requirements.txt instead"
+    fi
     if [[ -f $src/requirements.txt ]]; then
-        uv pip install -q -r "$src/requirements.txt" || echo "[dev] WARNING: could not install $src/requirements.txt"
+        reqs+=("$src/requirements.txt")
+        echo "[dev] $name: dependencies from its requirements.txt"
     fi
 done
 echo "[dev] $found pack(s) linked from /work"
+
+if [[ ${#reqs[@]} -gt 0 ]]; then
+    args=()
+    for req in "${reqs[@]}"; do
+        args+=(-r "$req")
+    done
+    if ! uv pip install -q "${args[@]}"; then
+        echo "[dev] WARNING: the packs' dependencies do not install together (uv's message above); each pack's on its own, the last pack's versions stay"
+        for req in "${reqs[@]}"; do
+            uv pip install -q -r "$req" || echo "[dev] WARNING: could not install $req"
+        done
+    fi
+fi

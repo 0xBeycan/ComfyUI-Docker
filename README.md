@@ -148,9 +148,13 @@ packs/
 ```
 
 A folder there with an `__init__.py` at its root is a node pack. At start it is linked into ComfyUI as
-`custom_nodes/<its name in lower case>`; a pack the image bakes under that name is set aside inside the container,
-and the working copy's `requirements.txt` is installed. Pack updates at start are off. Nothing is written into the
-pack repos: bytecode, pytest, ruff and uv caches go to a Docker volume.
+`custom_nodes/<its name in lower case>`; a pack the image bakes under that name is set aside inside the container.
+Then the packs' Python dependencies are installed: a pack with a `uv.lock` at the versions it pins, as its CI
+installs them (`uv export --locked`, with its extras and its `dev` group, the test dependencies); a pack without one,
+or whose `uv.lock` is out of step with its `pyproject.toml` (a warning says so), from its `requirements.txt`. Every
+pack's go in one install, so two packs that pin one package at different versions stop it with uv's message; each
+pack's is then installed on its own, in folder order, and the last pack's versions stay. Pack updates at start are
+off. Nothing is written into the pack repos: bytecode, pytest, ruff and uv caches go to a Docker volume.
 
 ```sh
 cd ComfyUI-Docker/dev

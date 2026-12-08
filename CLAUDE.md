@@ -65,18 +65,22 @@ on Apple Silicon. README.md describes what is in them and the contract child ima
 
 ## Checks
 
-Run from the repo root before every commit:
+Run from the repo root before every commit. Every tool is at an exact version, here and in `.github/workflows/`
+(ruff 0.17.6 and shellcheck 0.12.0 in both; CI's hadolint is the one `hadolint/hadolint-action@v3.5.0` carries), and
+runs in a container deleted when it ends, so nothing lands on the host or in the repo (ruff with `--no-cache`). Only
+Docker's own CLI, `dev/packs.sh` (VS Code runs it on the host) and `.github/doc-tags.sh` (bash, grep and jq; it
+writes nothing) run on the host. A newer version of a tool is a change of its own.
 
 ```sh
-docker run --rm -v "$PWD:/mnt" -w /mnt koalaman/shellcheck:stable rootfs/api/start.sh rootfs/api/usr/local/bin/comfyui rootfs/api/etc/comfyui-docker/bashrc rootfs/ui/start.d/*.sh tests/*.sh dev/link-packs.sh dev/packs.sh .github/doc-tags.sh
-docker run --rm -i -v "$PWD/.hadolint.yaml:/.config/hadolint.yaml" hadolint/hadolint < Dockerfile
-docker run --rm -i -v "$PWD/.hadolint.yaml:/.config/hadolint.yaml" hadolint/hadolint < dev/Dockerfile
+docker run --rm -v "$PWD:/mnt" -w /mnt koalaman/shellcheck:v0.12.0 rootfs/api/start.sh rootfs/api/usr/local/bin/comfyui rootfs/api/etc/comfyui-docker/bashrc rootfs/ui/start.d/*.sh tests/*.sh dev/link-packs.sh dev/packs.sh .github/doc-tags.sh
+docker run --rm -i -v "$PWD/.hadolint.yaml:/.config/hadolint.yaml" hadolint/hadolint:v2.16.1 < Dockerfile
+docker run --rm -i -v "$PWD/.hadolint.yaml:/.config/hadolint.yaml" hadolint/hadolint:v2.16.1 < dev/Dockerfile
 /bin/bash dev/packs.sh
 docker compose -f dev/compose.yaml config -q
 docker compose -f dev/compose.yaml -f dev/compose.nvidia.yaml config -q
 docker compose -f dev/compose.yaml -f dev/compose.packs.yaml config -q
-docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:latest -color
-uvx ruff check --target-version py314 rootfs/api/usr/local/bin/node-install rootfs/api/usr/local/bin/comfyui-extras-for rootfs/api/opt/comfyui_docker .github/templates.py
+docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.12 -color
+docker run --rm -v "$PWD:/io:ro" -w /io ghcr.io/astral-sh/ruff:0.17.6 check --no-cache --target-version py314 rootfs/api/usr/local/bin/node-install rootfs/api/usr/local/bin/comfyui-extras-for rootfs/api/opt/comfyui_docker .github/templates.py
 docker buildx bake --print >/dev/null
 docker buildx bake --print mac mac-test >/dev/null
 .github/doc-tags.sh
