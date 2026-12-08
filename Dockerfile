@@ -54,6 +54,11 @@ ENV LANG=C.UTF-8 \
     VIRTUAL_ENV=/opt/venv \
     PATH=/opt/venv/bin:$PATH
 
+# Triton 3.9's default, stated: FP fusion on. Unset, Triton warns once per process (core's int8 ConvRot
+# kernels compile at the first such model) that 3.10 turns it off. 1 keeps today's numbers and speed;
+# when the pinned Triton reaches 3.10, decide whether to follow its new default (0) or keep this.
+ENV TRITON_DEFAULT_FP_FUSION=1
+
 # One venv for ComfyUI, its requirements and every node pack. --seed adds pip for node packs that
 # call `python -m pip` themselves.
 ARG PYTHON_VERSION
