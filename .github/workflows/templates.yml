@@ -47,6 +47,7 @@ jobs:
       - uses: astral-sh/setup-uv@v10.4.2
         with:
           enable-cache: false
+          version: "0.13.13"
       - name: Move the templates
         env:
           RUNPOD_API_KEY: ${{ secrets.RUNPOD_API_KEY }}

@@ -66,7 +66,8 @@ on Apple Silicon. README.md describes what is in them and the contract child ima
 ## Checks
 
 Run from the repo root before every commit. Every tool is at an exact version, here and in `.github/workflows/`
-(ruff 0.17.6 and shellcheck 0.12.0 in both; CI's hadolint is the one `hadolint/hadolint-action@v3.5.0` carries), and
+(ruff 0.17.6 and shellcheck 0.12.0 in both; CI's uv is `UV_VERSION`'s, its hadolint the one
+`hadolint/hadolint-action@v3.5.0` carries), and
 runs in a container deleted when it ends, so nothing lands on the host or in the repo (ruff with `--no-cache`). Only
 Docker's own CLI, `dev/packs.sh` (VS Code runs it on the host) and `.github/doc-tags.sh` (bash, grep and jq; it
 writes nothing) run on the host. A newer version of a tool is a change of its own.
