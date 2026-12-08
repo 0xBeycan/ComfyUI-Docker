@@ -20,6 +20,9 @@ services:
       # Bytecode, test and lint caches go to the cache volume, never into the pack repos.
       PYTHONPYCACHEPREFIX: /cache/pycache
       PYTEST_ADDOPTS: -p no:cacheprovider
+      # A pack's test outputs (testmon's data, Playwright's results), under /cache/test-results/<its folder> for a pack
+      # that reads it (README.md, "Developing node packs").
+      TEST_RESULTS_DIR: /cache/test-results
       RUFF_CACHE_DIR: /cache/ruff
       UV_CACHE_DIR: /cache/uv
     volumes:
