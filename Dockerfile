@@ -13,12 +13,14 @@ FROM ${UBUNTU_IMAGE} AS base
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
 # gcc and libc6-dev: Triton compiles its launcher at runtime. libgl1 and libglib2.0-0t64: opencv-python.
+# wget and aria2 (aria2c, parallel and resumable): fetching a model by hand from a pod's shell.
 # The rest is what an SSH session on a dev pod needs.
 RUN apt-get update \
     && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
         ca-certificates curl git openssh-server \
         gcc libc6-dev \
         libgl1 libglib2.0-0t64 \
+        wget aria2 \
         ffmpeg rsync tmux less nano htop unzip \
     && rm -rf /var/lib/apt/lists/* \
     && rm -f /etc/ssh/ssh_host_* \

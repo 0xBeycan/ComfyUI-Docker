@@ -13,6 +13,11 @@ assert torchvision.__version__ == pins["torchvision"], (torchvision.__version__,
 print("torch", torch.__version__, "torchvision", torchvision.__version__, "CUDA", torch.version.cuda)
 EOF
 
+echo "== download tools for a pod's shell"
+curl --version | head -n 1
+wget --version | head -n 1
+aria2c --version | head -n 1
+
 echo "== scripts parse"
 bash -n /start.sh
 bash -n /usr/local/bin/comfyui
