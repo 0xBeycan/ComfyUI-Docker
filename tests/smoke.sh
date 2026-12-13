@@ -4,13 +4,14 @@
 set -euo pipefail
 flavor=$1
 
-echo "== torch is the pinned build"
+echo "== torch and PyAV are the pinned builds"
 python - <<'EOF'
-import torch, torchvision
+import av, torch, torchvision
 pins = dict(line.strip().split("==") for line in open("/etc/comfyui-docker/constraints.txt") if line.strip())
 assert torch.__version__ == pins["torch"], (torch.__version__, pins["torch"])
 assert torchvision.__version__ == pins["torchvision"], (torchvision.__version__, pins["torchvision"])
-print("torch", torch.__version__, "torchvision", torchvision.__version__, "CUDA", torch.version.cuda)
+assert av.__version__ == pins["av"], (av.__version__, pins["av"])
+print("torch", torch.__version__, "torchvision", torchvision.__version__, "CUDA", torch.version.cuda, "av", av.__version__)
 EOF
 
 echo "== download tools for a pod's shell"

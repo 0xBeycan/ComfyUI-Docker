@@ -76,11 +76,13 @@ RUN --mount=type=cache,target=/root/.cache/uv \
         --index "https://download.pytorch.org/whl/${TORCH_CUDA}" \
         "torch==${TORCH_VERSION}+${TORCH_CUDA}" "torchvision==${TORCHVISION_VERSION}+${TORCH_CUDA}"
 
-# Every later install, at build time or at runtime, by uv or pip, keeps this torch, and this uv
-# (a package that depends on uv, such as the Manager, would otherwise put another one on PATH).
+# Every later install, at build time or at runtime, by uv or pip, keeps this torch, this uv
+# (a package that depends on uv, such as the Manager, would otherwise put another one on PATH) and this
+# PyAV (ComfyUI asks only for a lower bound; video nodes depend on its API).
+ARG AV_VERSION
 RUN mkdir -p /etc/comfyui-docker \
-    && printf 'torch==%s\ntorchvision==%s\nuv==%s\n' "${TORCH_VERSION}+${TORCH_CUDA}" \
-        "${TORCHVISION_VERSION}+${TORCH_CUDA}" "${UV_VERSION}" > /etc/comfyui-docker/constraints.txt
+    && printf 'torch==%s\ntorchvision==%s\nuv==%s\nav==%s\n' "${TORCH_VERSION}+${TORCH_CUDA}" \
+        "${TORCHVISION_VERSION}+${TORCH_CUDA}" "${UV_VERSION}" "${AV_VERSION}" > /etc/comfyui-docker/constraints.txt
 ENV UV_CONSTRAINT=/etc/comfyui-docker/constraints.txt \
     PIP_CONSTRAINT=/etc/comfyui-docker/constraints.txt
 

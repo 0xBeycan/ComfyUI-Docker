@@ -60,6 +60,12 @@ variable "TORCH_CUDA" {
   default = "cu134"
 }
 
+# PyAV, ComfyUI's video and audio I/O (its requirements give only a lower bound). Pinned in the constraint
+# file with torch, so a build or a node pack never moves it: video nodes depend on its API.
+variable "AV_VERSION" {
+  default = "19.1.0"
+}
+
 variable "COMFYUI_VERSION" {
   default = "v0.48.2"
 }
@@ -142,6 +148,7 @@ target "_common" {
     TORCH_VERSION             = TORCH_VERSION
     TORCHVISION_VERSION       = TORCHVISION_VERSION
     TORCH_CUDA                = TORCH_CUDA
+    AV_VERSION                = AV_VERSION
     COMFYUI_VERSION           = COMFYUI_VERSION
     RESOLUTION_MASTER_VERSION = RESOLUTION_MASTER_VERSION
     MATRIX_NIO_VERSION        = MATRIX_NIO_VERSION
