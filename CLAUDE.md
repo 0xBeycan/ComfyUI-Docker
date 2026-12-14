@@ -41,14 +41,15 @@ on Apple Silicon. README.md describes what is in them and the contract child ima
   too (from the checked-out tree for a tag that predates `templates/`), so a README change after the release
   reaches the templates only with the next one. It refuses before reading any template if a name or README
   writes a version out or has an unknown placeholder, reads every template in `templates/templates.json` (the
-  owner's private ones and the public ones, "ComfyUI {comfyui} (beycanai/comfyui UI)", "ComfyUI API {comfyui}
-  (beycanai/comfyui API)"), and moves them, changing only the name, the image tag and, for a public one, the
-  README. A template already there is left alone, and so is one on a newer version in a release's run (a manual
+  public ones, "ComfyUI {comfyui} (beycanai/comfyui UI)" and "ComfyUI API {comfyui} (beycanai/comfyui API)", on
+  each platform; a template listed there that no longer exists fails the run before any template changes), and
+  moves them, changing only the name, the image tag and the README. A template already there is left alone, and so is one on a newer version in a release's run (a manual
   run may move it back). vast.ai finds a template by its name on any version; an edit makes a new template with
   a new id, so the old one is deleted once the new one reads back with its name on the tag; a name a failed run
   left with two, one made from the other, loses the older before the newer moves. A manual run is the
-  workflow's workflow_dispatch (a version; `dry_run`, on by default, only prints what would change; it never
-  cancels a release's run), taking the script from the ref it is started on; locally `.github/templates.py
+  workflow's workflow_dispatch (a version; `dry_run`, on by default, only prints what would change; `data_ref`
+  reads templates.json and the READMEs at that ref instead of the release tag, when the list changed after the
+  release; it never cancels a release's run), taking the script from the ref it is started on; locally `.github/templates.py
   X.Y.Z` prints it too (`--apply` changes) with `RUNPOD_API_KEY` and `VAST_API_KEY` set, the repo secrets CI
   uses. The keys never follow a redirect, and an error prints only its HTTP status, never a response. Public
   templates carry no secret.

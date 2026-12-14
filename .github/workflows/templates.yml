@@ -22,6 +22,10 @@ on:
         description: Only print what would change
         type: boolean
         default: true
+      data_ref:
+        description: Read templates.json and the READMEs at this git ref instead of the release tag (empty for the tag)
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -56,6 +60,7 @@ jobs:
           RELEASE_TAG: ${{ github.event.workflow_run.head_branch }}
           INPUT_VERSION: ${{ inputs.version }}
           DRY_RUN: ${{ inputs.dry_run }}
+          DATA_REF: ${{ inputs.data_ref }}
         run: |
           if [ "$GITHUB_EVENT_NAME" = workflow_run ]; then
             set -- "${RELEASE_TAG#v}" --apply --forward-only
@@ -63,5 +68,8 @@ jobs:
             set -- "$INPUT_VERSION" --apply
           else
             set -- "$INPUT_VERSION"
+          fi
+          if [ -n "$DATA_REF" ]; then
+            set -- "$@" --data-ref "$DATA_REF"
           fi
           uv run --no-project --python 3.14 .github/templates.py "$@"

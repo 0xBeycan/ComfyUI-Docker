@@ -400,13 +400,16 @@ def main():
     parser.add_argument("--apply", action="store_true", help="change the templates (default: only print)")
     parser.add_argument("--forward-only", action="store_true",
                         help="leave a template on a newer version than the release where it is (a release's run)")
+    parser.add_argument("--data-ref", metavar="REF",
+                        help="read templates.json and the READMEs at this git ref instead of the release tag (a manual "
+                             "run, when the list changed after the release)")
     args = parser.parse_args()
     if not re.fullmatch(r"\d+\.\d+\.\d+", args.version):
         print(f"FAIL: version {args.version!r} is not X.Y.Z")
         return 1
     try:
         tags, values = release_of(args.version)
-        data, files = sources(f"v{args.version}")
+        data, files = sources(args.data_ref or f"v{args.version}")
         problems = hard_coded(data, files)
         for problem in problems:
             print(f"FAIL: {problem}")
