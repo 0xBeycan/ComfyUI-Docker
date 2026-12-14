@@ -13,6 +13,7 @@ Tags: `<api|ui|mac>-<image version>-comfyui<version>-py<python minor>-torch<vers
 `api-1.5.0-comfyui0.48.2-py3.14-torch2.15.0-cu134` or `mac-1.5.0-comfyui0.48.2-py3.14-torch2.15.0-cpu`. There is
 no `latest`: RunPod caches images per host, so a moving tag goes stale. Pin an exact tag. `api-rc`, `ui-rc` and
 `mac-rc` are test builds: the latest tested build of this repository's main branch, overwritten by the next one.
+ComfyUI-BCNodes and ComfyUI-BCVideoNodes run their CI in `ui-rc`, so the next main build reaches their tests.
 A version's tags are those images, copied unchanged.
 
 ## Stack

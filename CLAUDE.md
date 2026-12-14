@@ -14,7 +14,8 @@ on Apple Silicon. README.md describes what is in them and the contract child ima
   builds each on a runner of its own architecture, with no emulation, only when the images' own files
   change (the `paths` in `build.yml`; `dev/` and the docs build nothing). A build of main that passes its
   smoke tests pushes the test images `api-rc`, `ui-rc` and `mac-rc` (`RC=1`), labelled with their commit
-  (`REVISION`); the next build of main overwrites them. Test on them. Build locally only with the owner's
+  (`REVISION`); the next build of main overwrites them. Test on them. The node packs' CI runs in `ui-rc`, so a
+  build of main reaches their tests at once (their `docs/process/commands.md`, A ComfyUI upgrade). Build locally only with the owner's
   approval (on Apple Silicon `api` and `ui` build under emulation).
 - A release comes last. The commit that bumps `VERSION`, or any pin that is part of the image tag
   (`COMFYUI_VERSION`, `PYTHON_VERSION`'s minor, `TORCH_VERSION`, `TORCH_CUDA`), also brings everything that
