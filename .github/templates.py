@@ -8,8 +8,10 @@ template is touched. templates.json and the READMEs it names come from the same 
 for a tag that predates templates/). Their placeholders ({comfyui}, {python}, {torch}, {cuda}) take the
 release's versions; a version written out instead, or an unknown placeholder, stops the run before any template
 is read. Every template is read before any is changed. A template keeps every field it has except its name, its
-image tag and, when the data file names a readme, its README. A template already there is left alone; with
---forward-only (a release's run) so is one on a newer version than the release. vast.ai finds a template by its
+image tag, its README when the data file names a readme, and on RunPod its port labels when the data file names
+port_labels (a label for a port the template does not expose stops the run). A template already there is left
+alone; with --forward-only (a release's run) so is one on a newer version than the release. vast.ai finds a
+template by its
 name on any version and makes every edit a new template with a new id: the old one is deleted once the new one
 reads back with its name on the tag, so each name has one template. A name a failed run left with two, one made
 from the other, loses the older (once the newer reads back) before the newer moves. The keys come from
@@ -36,12 +38,14 @@ HUB = "https://hub.docker.com/v2/namespaces/{}/repositories/{}/tags/{}"
 RUNPOD = "https://api.runpod.io/graphql"
 VAST = "https://console.vast.ai"
 RUNPOD_READ = ("query { myself { podTemplates { id name imageName readme containerDiskInGb volumeInGb "
-               "volumeMountPath ports isPublic isServerless startJupyter startSsh dockerArgs env { key value } "
-               "category } } }")
+               "volumeMountPath ports isPublic isServerless startJupyter startSsh startScript advancedStart "
+               "containerRegistryAuthId dockerArgs env { key value } category portsConfig { port name } } } }")
 RUNPOD_SAVE = "mutation($input: SaveTemplateInput) { saveTemplate(input: $input) { id } }"
-# saveTemplate's input: every field read back, so a save changes only name, imageName and readme.
+# saveTemplate replaces the whole template, so its input is every field read back (runpodctl's port-label write
+# sends the same set) and a save changes only name, imageName, readme and the port labels (portsConfig).
 RUNPOD_FIELDS = ("id", "name", "imageName", "readme", "containerDiskInGb", "volumeInGb", "volumeMountPath",
-                 "ports", "isPublic", "isServerless", "startJupyter", "startSsh", "dockerArgs", "category")
+                 "ports", "isPublic", "isServerless", "startJupyter", "startSsh", "startScript", "advancedStart",
+                 "containerRegistryAuthId", "dockerArgs", "category", "portsConfig")
 # Every field vast.ai's edit takes besides id, hash_id, extra_filters and readme: an edit keeps only what it is sent.
 VAST_FIELDS = ("name", "image", "tag", "env", "onstart", "runtype", "ssh_direct", "use_ssh", "jup_direct",
                "jupyter_dir", "use_jupyter_lab", "docker_login_repo", "docker_login_user", "docker_login_pass",
@@ -232,6 +236,24 @@ def runpod_query(key, query, variables, what):
     return out["data"]
 
 
+def port_numbers(ports):
+    """The port numbers of a RunPod ports field ("8188/http,22/tcp", or a list of them)."""
+    items = ports.split(",") if isinstance(ports, str) else ports or []
+    return {item.strip().split("/")[0] for item in items if item.strip()}
+
+
+def runpod_labels(entry, template):
+    """The port labels the template moves to, as {port: name}: the data file's port_labels, or the ones it has
+    when the data file names none. A label for a port the template does not expose stops the run."""
+    if "port_labels" not in entry:
+        return {str(c["port"]): c["name"] for c in template.get("portsConfig") or []}
+    labels = {str(port): name for port, name in entry["port_labels"].items()}
+    stray = sorted(set(labels) - port_numbers(template["ports"]))
+    if stray:
+        raise Fail(f"RunPod {template['id']}: port_labels names {', '.join(stray)}, which it does not expose")
+    return labels
+
+
 def runpod_plan(key, entries, tags, forward_only):
     """One item per entry, from a fresh read: the template, the name, image and README it moves to, what
     changes."""
@@ -243,8 +265,9 @@ def runpod_plan(key, entries, tags, forward_only):
             raise Fail(f"no template {entry['id']} in this RunPod account")
         image = tags[entry["flavor"]]
         text = template["readme"] if entry["text"] is None else entry["text"]
+        labels = runpod_labels(entry, template)
         item = {"label": f"RunPod {template['id']} \"{template['name']}\"", "name": entry["name"], "readme": text,
-                "template": template, "image": image, "changes": [],
+                "template": template, "image": image, "labels": labels, "changes": [],
                 "held": held(template["imageName"], image, forward_only)}
         if not item["held"]:
             if template["name"] != entry["name"]:
@@ -254,6 +277,8 @@ def runpod_plan(key, entries, tags, forward_only):
             # RunPod stores a README without its trailing newline.
             if (text or "").rstrip() != (template["readme"] or "").rstrip():
                 item["changes"].append(f"README -> {entry['readme']}")
+            if labels != runpod_labels({}, template):
+                item["changes"].append(f"port labels -> {', '.join(f'{p}={n}' for p, n in labels.items())}")
         plan.append(item)
     return plan
 
@@ -268,15 +293,17 @@ def runpod(entries, tags, forward_only):
             if not report(item, apply):
                 continue
             template = item["template"]
-            fields = {k: template[k] for k in RUNPOD_FIELDS} | {
+            # A field read back as null is left out, as runpodctl leaves an empty one out.
+            fields = {k: template[k] for k in RUNPOD_FIELDS if template.get(k) is not None} | {
                 "name": item["name"], "env": template["env"] or [], "imageName": item["image"],
-                "readme": item["readme"]}
+                "readme": item["readme"],
+                "portsConfig": [{"port": port, "name": name} for port, name in item["labels"].items()]}
             runpod_query(key, RUNPOD_SAVE, {"input": fields}, f"{item['label']}: save")
             print(f"{item['label']}: saved")
         if apply:
             left = [i["template"]["id"] for i in runpod_plan(key, entries, tags, forward_only) if i["changes"]]
             if left:
-                raise Fail(f"read back after saving, still not on the name, tag or README: {left}")
+                raise Fail(f"read back after saving, still not on the name, tag, README or port labels: {left}")
             print("RunPod: read back, every template on its name and tag")
 
     return plan, move

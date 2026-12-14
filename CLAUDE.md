@@ -41,9 +41,12 @@ on Apple Silicon. README.md describes what is in them and the contract child ima
   too (from the checked-out tree for a tag that predates `templates/`), so a README change after the release
   reaches the templates only with the next one. It refuses before reading any template if a name or README
   writes a version out or has an unknown placeholder, reads every template in `templates/templates.json` (the
-  public ones, "ComfyUI {comfyui} (beycanai/comfyui UI)" and "ComfyUI API {comfyui} (beycanai/comfyui API)", on
-  each platform; a template listed there that no longer exists fails the run before any template changes), and
-  moves them, changing only the name, the image tag and the README. A template already there is left alone, and so is one on a newer version in a release's run (a manual
+  public ones, "ComfyUI {comfyui} UI by beycanai" and "ComfyUI {comfyui} API by beycanai", on each platform; a
+  name has no `/` or parentheses, which RunPod refuses when a template is duplicated; a template listed there
+  that no longer exists fails the run before any template changes), and moves them, changing only the name, the
+  image tag, the README and, on RunPod, the port labels its `port_labels` give (RunPod's `saveTemplate` replaces
+  the whole template, so every other field is read and sent back as it is). Everything else (ports, env, vast.ai's
+  search filters) is set once on the template and kept. A template already there is left alone, and so is one on a newer version in a release's run (a manual
   run may move it back). vast.ai finds a template by its name on any version; an edit makes a new template with
   a new id, so the old one is deleted once the new one reads back with its name on the tag; a name a failed run
   left with two, one made from the other, loses the older before the newer moves. A manual run is the

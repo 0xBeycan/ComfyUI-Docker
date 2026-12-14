@@ -1,10 +1,12 @@
 {
   "runpod": [
-    {"id": "1xzj77cuow", "name": "ComfyUI {comfyui} (beycanai/comfyui UI)", "flavor": "ui", "readme": "templates/ui.md"},
-    {"id": "6r645chau4", "name": "ComfyUI API {comfyui} (beycanai/comfyui API)", "flavor": "api", "readme": "templates/api.md"}
+    {"id": "1xzj77cuow", "name": "ComfyUI {comfyui} UI by beycanai", "flavor": "ui", "readme": "templates/ui.md",
+     "port_labels": {"8188": "ComfyUI", "8080": "File manager", "8888": "Terminal", "22": "SSH"}},
+    {"id": "6r645chau4", "name": "ComfyUI {comfyui} API by beycanai", "flavor": "api", "readme": "templates/api.md",
+     "port_labels": {"22": "SSH"}}
   ],
   "vast": [
-    {"name": "ComfyUI {comfyui} (beycanai/comfyui UI)", "flavor": "ui", "readme": "templates/ui.md"},
-    {"name": "ComfyUI API {comfyui} (beycanai/comfyui API)", "flavor": "api", "readme": "templates/api.md"}
+    {"name": "ComfyUI {comfyui} UI by beycanai", "flavor": "ui", "readme": "templates/ui.md"},
+    {"name": "ComfyUI {comfyui} API by beycanai", "flavor": "api", "readme": "templates/api.md"}
   ]
 }

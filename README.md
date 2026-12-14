@@ -102,14 +102,17 @@ Every interactive bash (SSH, the web terminals, ComfyUI's bottom panel) loads sh
 ## Templates
 
 **RunPod**: image `beycanai/comfyui:<tag>`; ports `22/tcp` (API), plus `8188/http, 8080/http, 8888/http`
-(UI); `UI_PASSWORD` from a RunPod secret; allowed CUDA versions 13.0 and newer.
+(UI), labelled SSH, ComfyUI, File manager and Terminal; `UI_PASSWORD` from a RunPod secret; allowed CUDA
+versions 13.0 and newer.
 
 **vast.ai**: launch mode *Entrypoint* (args), so the image's own entrypoint, SSH and services run (the SSH
 and Jupyter launch modes replace the entrypoint; with the CLI, end `vastai create instance` with `--args`,
 since without it the CLI picks SSH mode); Docker options `-p 22:22` (API), plus
 `-p 8188:8188 -p 8080:8080 -p 8888:8888 -e OPEN_BUTTON_PORT=8188` (UI); search filters
-`cuda_max_good>=13.0 gpu_arch=nvidia cpu_arch=amd64` and hosts with direct ports. vast.ai serves the
-mapped ports as plain HTTP.
+`compute_cap>=750 cuda_max_good>=13.0 gpu_arch=nvidia cpu_arch=amd64` and hosts with direct ports.
+Compute capability 7.5 (Turing) is torch's CUDA 13 floor; the GPU above it is chosen per job. SageAttention's
+kernels cover 8.0, 8.6, 8.9 and 12.0: on another card set Patch Sage Attention to `disabled`. vast.ai serves
+the mapped ports as plain HTTP.
 
 ## Mac
 
