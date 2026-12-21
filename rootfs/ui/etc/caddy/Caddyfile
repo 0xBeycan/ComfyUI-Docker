@@ -16,6 +16,8 @@
 # The cookie name carries vast's CONTAINER_ID, so two instances on one host IP keep their own cookies.
 # Because cookies ignore the port, the browser also sends this one to every other port on that IP,
 # including other renters' services on the same machine (vast's own Instance Portal does the same).
+# So every instance ever opened on an IP leaves a cookie there: each lives a day (Max-Age, renewed by
+# every request it lets in), and ComfyUI gets no Cookie header at all (below).
 {
 	admin off
 	auto_https off
@@ -39,7 +41,7 @@
 	basic_auth @password_required argon2id {
 		{$UI_USER} {$UI_PASSWORD_HASH}
 	}
-	header @link_token Set-Cookie "comfyui_docker_auth_{$CONTAINER_ID}={$UI_LINK_TOKEN}; Path=/; HttpOnly; SameSite=Lax"
+	header @link_auth Set-Cookie "comfyui_docker_auth_{$CONTAINER_ID}={$UI_LINK_TOKEN}; Path=/; Max-Age=86400; HttpOnly; SameSite=Lax"
 	uri @link_token query -token
 
 	@navigation {
@@ -88,6 +90,9 @@
 		# ComfyUI marks only .js and .css no-store; without this, browsers would keep xterm.js's .mjs files
 		# across an image update by their Last-Modified date. no-cache revalidates them by ETag.
 		header /extensions/comfyui_docker/vendor/* ?Cache-Control no-cache
+		# ComfyUI reads no cookie, and aiohttp refuses a request whose Cookie header is over 8190 bytes,
+		# which the cookies other instances and services leave on a shared vast.ai IP reach.
+		request_header -Cookie
 		# Caddy starts before ComfyUI: a request in that window (a page load, vast.ai's Open-button probe)
 		# waits for ComfyUI instead of failing with 502.
 		reverse_proxy 127.0.0.1:18188 {

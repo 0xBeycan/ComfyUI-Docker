@@ -35,7 +35,7 @@ terminals are not exposed (SSH still works). The user name is `admin` (`UI_USER`
 
 On vast.ai the Open button opens ComfyUI already logged in, and the File manager and Terminal buttons carry
 the same login. The login cookie then reaches every port on the instance's IP, other renters' services on
-the same machine included.
+the same machine included; it lives a day, renewed while you use the pod.
 
 ## Storage
 

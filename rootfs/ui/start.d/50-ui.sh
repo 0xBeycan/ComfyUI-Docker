@@ -63,6 +63,8 @@ nohup filebrowser -c /etc/filebrowser/config.yaml >>/var/log/filebrowser.log 2>&
 # /opt/jupyter/etc/jupyter/labconfig/page_config.json).
 # Jupyter's CSP without its report-uri: a CSP report carries no password and Caddy answers it 401, so
 # every refused frame would also log a failed report in the browser.
+# Its anonymous-user cookie is named after the public host and port, so on vast.ai each instance ever
+# opened on an IP leaves two (8888, and 8188's terminal route): they live a day instead of tornado's 30.
 # A command started with & in a script ignores SIGINT and SIGQUIT, and the terminals' shells would
 # inherit that (Ctrl+C would do nothing): env puts both back to their defaults.
 origin=()
@@ -71,6 +73,7 @@ nohup env --default-signal=INT,QUIT /opt/jupyter/bin/jupyter-notebook --no-brows
     --ServerApp.ip=127.0.0.1 --ServerApp.port=18888 --ServerApp.allow_remote_access=True \
     --ServerApp.trust_xheaders=True --ServerApp.root_dir=/workspace \
     --IdentityProvider.token= --JupyterNotebookApp.default_url=/terminals/1 \
+    --IdentityProvider.cookie_options='{"expires_days": 1}' \
     --ServerApp.terminado_settings='{"shell_command": ["/bin/bash"]}' \
     --ServerApp.jpserver_extensions=jupyter_lsp=False \
     --ServerApp.tornado_settings='{"headers": {"Content-Security-Policy": "frame-ancestors '"'"'self'"'"'"}}' \

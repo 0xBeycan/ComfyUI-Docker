@@ -78,6 +78,42 @@ if [[ $flavor == ui ]]; then
         echo "FAIL: UI_FILES_PORT=8189 still listens on 8080"
         exit 1
     fi
+    echo "== Caddy: ComfyUI gets no Cookie header (aiohttp refuses one over 8190 bytes); the link cookie lives a day"
+    # An aiohttp server in ComfyUI's place answers with the Cookie header it received.
+    python - <<'PY' &
+from aiohttp import web
+
+
+async def echo(request):
+    return web.Response(text=request.headers.get("Cookie", "no cookie"))
+
+
+app = web.Application()
+app.router.add_get("/{tail:.*}", echo)
+web.run_app(app, host="127.0.0.1", port=18188, print=None)
+PY
+    backend=$!
+    UI_USER=admin UI_PASSWORD_HASH=$(printf 'smoke-test-password' | caddy hash-password) UI_LINK_TOKEN=smoke-test-token CONTAINER_ID=1 \
+        UI_FILES_URL=:8080 UI_TERMINAL_URL=:8888 \
+        caddy run --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null 2>&1 &
+    proxy=$!
+    # The cookies 200 other instances on one vast.ai IP leave: about 18 KB.
+    jar=$(python -c 'print("; ".join(f"comfyui_docker_auth_{i}={i:064x}" for i in range(2, 202)))')
+    headers=$(mktemp)
+    for auth in '?token=smoke-test-token' 'cookie'; do
+        cookie=$jar
+        url=http://127.0.0.1:8188/
+        if [[ $auth == cookie ]]; then cookie="comfyui_docker_auth_1=smoke-test-token; $jar"; else url+=$auth; fi
+        body=$(curl -sS --retry 30 --retry-connrefused --retry-delay 1 -D "$headers" -H "Cookie: $cookie" "$url")
+        if [[ $body != "no cookie" ]] || ! grep -qiF 'set-cookie: comfyui_docker_auth_1=smoke-test-token; Path=/; Max-Age=86400;' "$headers"; then
+            cat "$headers"; echo "$body" | head -c 300; echo
+            echo "FAIL: link auth by $auth: ComfyUI got a Cookie header, or the cookie has no Max-Age"
+            exit 1
+        fi
+    done
+    kill "$proxy" "$backend"
+    wait "$proxy" "$backend" || true
+    rm -f "$headers"
     /opt/jupyter/bin/jupyter-notebook --version
     bash -n /start.d/50-ui.sh
     echo "== default frontend settings: written where the user has no value, a user's own choice kept"
