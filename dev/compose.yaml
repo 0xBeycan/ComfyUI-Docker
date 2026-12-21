@@ -9,7 +9,7 @@ services:
     build:
       context: .
       args:
-        BASE_IMAGE: beycanai/comfyui:mac-1.5.4-comfyui0.48.2-py3.14-torch2.15.0-cpu
+        BASE_IMAGE: beycanai/comfyui:mac-1.5.5-comfyui0.48.2-py3.14-torch2.15.0-cpu
     init: true
     environment:
       # No password locally (the ports below are on 127.0.0.1 only): ComfyUI, the file manager and the terminals.

@@ -1,6 +1,6 @@
 # The node pack development image: the ComfyUI image plus what a pack's checks need.
 # Built by dev/compose.yaml; README.md, "Developing node packs".
-ARG BASE_IMAGE=beycanai/comfyui:mac-1.5.4-comfyui0.48.2-py3.14-torch2.15.0-cpu
+ARG BASE_IMAGE=beycanai/comfyui:mac-1.5.5-comfyui0.48.2-py3.14-torch2.15.0-cpu
 FROM ${BASE_IMAGE}
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
