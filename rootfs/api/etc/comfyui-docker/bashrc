@@ -26,9 +26,10 @@ _comfyui_url() {
     echo "http://127.0.0.1:${COMFYUI_PORT:-8188}"
 }
 
-# /start.sh runs ComfyUI again whenever it exits.
+# /start.sh runs ComfyUI again whenever it exits. The pattern also matches the interpreter's full path
+# (`/opt/uv/.../python3.14 main.py`), the command line an in-process restart (os.execv) can leave behind.
 comfy-restart() {
-    if pkill -f '^python main\.py '; then
+    if pkill -f '^([^ ]*/)?python[0-9.]* main\.py '; then
         echo "ComfyUI is restarting (logs shows it coming back)"
     else
         echo "ComfyUI is not running"
