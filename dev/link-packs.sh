@@ -11,7 +11,8 @@
 # dependencies. A pack without one, or whose uv.lock is out of step with its pyproject.toml: its requirements.txt.
 # Every pack's go in one install, so two packs that pin one package at different versions fail it with uv's message
 # instead of the later one winning unseen; then each pack's is installed on its own, in folder order, and the last
-# pack's versions stay. Nothing is written into /work.
+# pack's versions stay. Nothing is written into /work. Last, the bytecode of temporary folders (uv's source-build
+# environments, /tmp) is removed from the cache volume (below).
 set -u
 shopt -s nullglob
 
@@ -67,4 +68,12 @@ if [[ ${#reqs[@]} -gt 0 ]]; then
             uv pip install -q -r "$req" || echo "[dev] WARNING: could not install $req"
         done
     fi
+fi
+
+# PYTHONPYCACHEPREFIX (dev/compose.yaml) mirrors the bytecode of every path Python runs, temporary ones included:
+# uv deletes a source build's environment (UV_CACHE_DIR/builds-v0) and /tmp's folders go, but their bytecode stayed
+# in the cache volume, a few hundred MB more for every container that built a package from source. Bytecode is a
+# cache, so a process running in another container only compiles again.
+if [[ -n ${PYTHONPYCACHEPREFIX:-} ]]; then
+    rm -rf "$PYTHONPYCACHEPREFIX${UV_CACHE_DIR:-/root/.cache/uv}/builds-v0" "$PYTHONPYCACHEPREFIX/tmp"
 fi

@@ -203,7 +203,8 @@ ComfyUI's port first) and the terminals on 8888, with no password (`UI_AUTH=off`
 `127.0.0.1` only. The dev image adds
 Node 26, pnpm (its package store and Playwright's browsers in the cache volume, the libraries Playwright's Chromium
 loads) and pytest with pytest-testmon. Bytecode, test and lint caches go to the cache volume, never into the pack
-repos: `TEST_RESULTS_DIR` (`/cache/test-results`) is where a pack writes its test outputs, under its own folder
+repos (each start removes the bytecode of temporary folders, uv's source builds and `/tmp`, so it does not pile up
+there): `TEST_RESULTS_DIR` (`/cache/test-results`) is where a pack writes its test outputs, under its own folder
 (testmon's data, Playwright's results); a pack that does not read it gives each run its own testmon file
 (`-e TESTMON_DATAFILE=/cache/testmon/<pack>`). `PACKS_DIR` in `.env` points elsewhere than the parent folder.
 
