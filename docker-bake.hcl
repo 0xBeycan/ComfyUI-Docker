@@ -66,6 +66,12 @@ variable "AV_VERSION" {
   default = "19.1.0"
 }
 
+# curand for onnxruntime-gpu's CUDA provider (the torch CUDA wheels do not bring it): the newest build for
+# TORCH_CUDA's CUDA major, pinned in the constraint file too. The CUDA images only.
+variable "CURAND_VERSION" {
+  default = "10.4.5.76"
+}
+
 variable "COMFYUI_VERSION" {
   default = "v0.48.2"
 }
@@ -149,6 +155,7 @@ target "_common" {
     TORCHVISION_VERSION       = TORCHVISION_VERSION
     TORCH_CUDA                = TORCH_CUDA
     AV_VERSION                = AV_VERSION
+    CURAND_VERSION            = CURAND_VERSION
     COMFYUI_VERSION           = COMFYUI_VERSION
     RESOLUTION_MASTER_VERSION = RESOLUTION_MASTER_VERSION
     MATRIX_NIO_VERSION        = MATRIX_NIO_VERSION

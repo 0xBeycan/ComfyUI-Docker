@@ -25,6 +25,10 @@ Every version is pinned in [`docker-bake.hcl`](docker-bake.hcl).
 - Python 3.14 (uv-managed) in one venv, `/opt/venv`.
 - torch and torchvision on CUDA 13.x. Hosts need an NVIDIA driver of 580 or newer and a Turing or newer
   GPU. A constraint file (`UV_CONSTRAINT`, `PIP_CONSTRAINT`) keeps every later install on this torch.
+- `api` and `ui`: curand (`nvidia-curand`, pinned in the constraint file too), and the venv's CUDA and cuDNN
+  library folders on the loader path (`/etc/ld.so.conf.d/comfyui-docker-nvidia.conf`). onnxruntime-gpu, which a
+  node pack or a tool installs itself, needs both to run on CUDA: without them it falls back to the CPU with
+  only a warning.
 - ComfyUI at a pinned release tag, in `/opt/ComfyUI`.
 - PyAV, ComfyUI's video and audio I/O, at a pinned version (ComfyUI asks only for a lower bound). The
   constraint file keeps it too, so a node pack cannot move it.

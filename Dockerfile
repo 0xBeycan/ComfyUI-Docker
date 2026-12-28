@@ -80,11 +80,26 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 # (a package that depends on uv, such as the Manager, would otherwise put another one on PATH) and this
 # PyAV (ComfyUI asks only for a lower bound; video nodes depend on its API).
 ARG AV_VERSION
+ARG CURAND_VERSION
 RUN mkdir -p /etc/comfyui-docker \
-    && printf 'torch==%s\ntorchvision==%s\nuv==%s\nav==%s\n' "${TORCH_VERSION}+${TORCH_CUDA}" \
-        "${TORCHVISION_VERSION}+${TORCH_CUDA}" "${UV_VERSION}" "${AV_VERSION}" > /etc/comfyui-docker/constraints.txt
+    && printf 'torch==%s\ntorchvision==%s\nuv==%s\nav==%s\nnvidia-curand==%s\n' "${TORCH_VERSION}+${TORCH_CUDA}" \
+        "${TORCHVISION_VERSION}+${TORCH_CUDA}" "${UV_VERSION}" "${AV_VERSION}" "${CURAND_VERSION}" \
+        > /etc/comfyui-docker/constraints.txt
 ENV UV_CONSTRAINT=/etc/comfyui-docker/constraints.txt \
     PIP_CONSTRAINT=/etc/comfyui-docker/constraints.txt
+
+# onnxruntime-gpu, which a node pack or a tool installs itself, links curand, which the torch CUDA wheels
+# do not bring, and looks for its CUDA and cuDNN libraries on the loader path, where the venv's are not:
+# without both its CUDA provider falls back to the CPU with only a warning. The CUDA images add curand at
+# the pinned version and put the venv's CUDA and cuDNN library folders on the loader path.
+RUN --mount=type=cache,target=/root/.cache/uv \
+    if [[ ${TORCH_CUDA} != cpu ]]; then \
+        UV_CACHE_DIR=/root/.cache/uv uv pip install --compile-bytecode "nvidia-curand==${CURAND_VERSION}" \
+        && nvidia="$(python -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')/nvidia" \
+        && printf '%s\n' "${nvidia}/cu${TORCH_CUDA:2:2}/lib" "${nvidia}/cudnn/lib" \
+            > /etc/ld.so.conf.d/comfyui-docker-nvidia.conf \
+        && ldconfig; \
+    fi
 
 # ---------------------------------------------------------------------------------------------------
 FROM base AS api

@@ -14,6 +14,22 @@ assert av.__version__ == pins["av"], (av.__version__, pins["av"])
 print("torch", torch.__version__, "torchvision", torchvision.__version__, "CUDA", torch.version.cuda, "av", av.__version__)
 EOF
 
+echo "== CUDA torch: curand and the venv's CUDA and cuDNN libraries on the loader path (onnxruntime-gpu)"
+python - <<'PY'
+import subprocess
+import torch
+if torch.version.cuda is None:
+    print("CPU torch: no CUDA libraries")
+else:
+    major = torch.version.cuda.split(".")[0]
+    cache = subprocess.run(["ldconfig", "-p"], capture_output=True, text=True, check=True).stdout.splitlines()
+    for lib in ("libcurand.so.10", f"libcublas.so.{major}", f"libcublasLt.so.{major}", f"libcudart.so.{major}",
+                "libcudnn.so.9"):
+        line = next((entry.strip() for entry in cache if entry.strip().startswith(lib + " ")), None)
+        assert line and "/opt/venv/" in line, (lib, line)
+        print(line)
+PY
+
 echo "== download tools for a pod's shell"
 curl --version | head -n 1
 wget --version | head -n 1
