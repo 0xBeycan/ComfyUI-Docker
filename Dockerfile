@@ -93,10 +93,11 @@ ENV UV_CONSTRAINT=/etc/comfyui-docker/constraints.txt \
 # without both its CUDA provider falls back to the CPU with only a warning. The CUDA images add curand at
 # the pinned version and put the venv's CUDA and cuDNN library folders on the loader path.
 RUN --mount=type=cache,target=/root/.cache/uv \
-    if [[ ${TORCH_CUDA} != cpu ]]; then \
+    if [ "${TORCH_CUDA}" != cpu ]; then \
         UV_CACHE_DIR=/root/.cache/uv uv pip install --compile-bytecode "nvidia-curand==${CURAND_VERSION}" \
         && nvidia="$(python -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')/nvidia" \
-        && printf '%s\n' "${nvidia}/cu${TORCH_CUDA:2:2}/lib" "${nvidia}/cudnn/lib" \
+        && cuda_major="${TORCH_CUDA#cu}" && cuda_major="${cuda_major%?}" \
+        && printf '%s\n' "${nvidia}/cu${cuda_major}/lib" "${nvidia}/cudnn/lib" \
             > /etc/ld.so.conf.d/comfyui-docker-nvidia.conf \
         && ldconfig; \
     fi
