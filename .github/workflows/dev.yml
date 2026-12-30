@@ -1,0 +1,33 @@
+name: dev
+
+# dev/, the node pack development environment, built on mac-rc and started with made-up packs (.github/dev-test.sh):
+# when a build of main has pushed a new mac-rc, and when dev/ or this test changes. It builds no image of ours and
+# a release does not wait for it: dev/ is no part of the images.
+on:
+  workflow_run:
+    workflows: [build]
+    types: [completed]
+    branches: [main]
+  push:
+    branches: [main]
+    paths: ["dev/**", .github/dev-test.sh, .github/workflows/dev.yml]
+  pull_request:
+    paths: ["dev/**", .github/dev-test.sh, .github/workflows/dev.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dev:
+    # Of build's runs on main only the pushes and the manual ones push mac-rc.
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       contains(fromJSON('["push", "workflow_dispatch"]'), github.event.workflow_run.event))
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: dev/ on mac-rc
+        run: .github/dev-test.sh beycanai/comfyui:mac-rc

@@ -26,11 +26,10 @@ on Apple Silicon. README.md describes what is in them and the contract child ima
   and `{cuda}`, which the release fills in (below). `.github/doc-tags.sh` checks that every tag README.md and
   `dev/` name is this version's and that `templates/*.md` write none of those four versions out (placeholders
   only): it is in the Checks below, CI's `docs` job runs it when the image files change (a README.md, `dev/`
-  or `templates/` edit alone starts no workflow), and the release job runs it again and refuses before adding
+  or `templates/` edit alone does not start it), and the release job runs it again and refuses before adding
   any tag. Then a GitHub release `vX.Y.Z` (equal to `VERSION`), published once main's build of
-  that commit is green and the rc images are tested (`dev/` on `mac-rc`, below):
-  `gh release create vX.Y.Z --target main`. It builds nothing: it checks that the three rc images come
-  from the release's commit, or from an earlier one with the same image files, adds the version tags to them
+  that commit is green (it tests the three images): `gh release create vX.Y.Z --target main`. It builds
+  nothing: it checks that the three rc images come from the release's commit, or from an earlier one with the same image files, adds the version tags to them
   as unchanged copies, and puts that commit's README.md on the Docker Hub page; a README change after the
   release reaches Docker Hub only with the next one. Pre-releases are not used; a bare tag push builds
   nothing. Right after the release, the RunPod and vast.ai templates move to its tags (they cannot before:
@@ -63,6 +62,9 @@ on Apple Silicon. README.md describes what is in them and the contract child ima
   commit that bumps `VERSION` (above), so from that commit until the release they name tags that do not exist
   yet: in that window build it on the rc image,
   `docker compose build --build-arg BASE_IMAGE=beycanai/comfyui:mac-rc && docker compose up -d`.
+  CI tests it (`.github/workflows/dev.yml`, `.github/dev-test.sh`): built on `mac-rc` and started with made-up
+  packs, after every build of main that pushed a new `mac-rc` and on a change to `dev/`. A release does not wait
+  for it.
 - VS Code's configuration for the dev service is `.devcontainer/devcontainer.json`: it runs `dev/packs.sh` on the
   host before every start, which writes the packs' `node_modules` volumes into the git-ignored
   `dev/compose.packs.yaml` (README, "Developing node packs"). It names no pack and carries only the image's tooling;
@@ -78,7 +80,7 @@ Docker's own CLI, `dev/packs.sh` (VS Code runs it on the host) and `.github/doc-
 writes nothing) run on the host. A newer version of a tool is a change of its own.
 
 ```sh
-docker run --rm -v "$PWD:/mnt" -w /mnt koalaman/shellcheck:v0.12.0 rootfs/api/start.sh rootfs/api/usr/local/bin/comfyui rootfs/api/etc/comfyui-docker/bashrc rootfs/ui/start.d/*.sh tests/*.sh dev/link-packs.sh dev/packs.sh .github/doc-tags.sh
+docker run --rm -v "$PWD:/mnt" -w /mnt koalaman/shellcheck:v0.12.0 rootfs/api/start.sh rootfs/api/usr/local/bin/comfyui rootfs/api/etc/comfyui-docker/bashrc rootfs/ui/start.d/*.sh tests/*.sh dev/link-packs.sh dev/packs.sh .github/doc-tags.sh .github/dev-test.sh
 docker run --rm -i -v "$PWD/.hadolint.yaml:/.config/hadolint.yaml" hadolint/hadolint:v2.16.1 < Dockerfile
 docker run --rm -i -v "$PWD/.hadolint.yaml:/.config/hadolint.yaml" hadolint/hadolint:v2.16.1 < dev/Dockerfile
 /bin/bash dev/packs.sh
