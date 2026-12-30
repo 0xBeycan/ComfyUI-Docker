@@ -4,7 +4,7 @@
 [![Build](https://github.com/0xBeycan/ComfyUI-Docker/actions/workflows/build.yml/badge.svg)](https://github.com/0xBeycan/ComfyUI-Docker/actions/workflows/build.yml)
 [![Docker Hub](https://img.shields.io/docker/pulls/beycanai/comfyui?logo=docker&logoColor=white&label=Docker%20Hub%20pulls)](https://hub.docker.com/r/beycanai/comfyui)
 [![License](https://img.shields.io/github/license/0xBeycan/ComfyUI-Docker)](https://github.com/0xBeycan/ComfyUI-Docker/blob/main/LICENSE)
-[![ComfyUI](https://img.shields.io/badge/ComfyUI-v0.48.2-green)](https://github.com/comfyanonymous/ComfyUI/releases/tag/v0.48.2)
+[![ComfyUI](https://img.shields.io/badge/ComfyUI-v0.50.0-green)](https://github.com/comfyanonymous/ComfyUI/releases/tag/v0.50.0)
 
 [![Discord](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fdiscord.com%2Fapi%2Finvites%2F9NN4MPxacZ%3Fwith_counts%3Dtrue&query=%24.approximate_member_count&logo=discord&logoColor=white&label=Discord&suffix=%20members&color=5865F2)](https://discord.com/invite/9NN4MPxacZ)
 [![Civitai](https://img.shields.io/badge/Civitai-beycanai-1971C2)](https://civitai.com/user/beycanai)
@@ -20,7 +20,7 @@ plus a [Mac image](#mac) for local development.
 | `beycanai/comfyui:mac-*` | The UI image for Apple Silicon Macs, for local development: linux/arm64 (no emulation), torch on the CPU. |
 
 Tags: `<api|ui|mac>-<image version>-comfyui<version>-py<python minor>-torch<version>-<cuda|cpu>`, for example
-`api-1.5.8-comfyui0.48.2-py3.14-torch2.15.0-cu134` or `mac-1.5.8-comfyui0.48.2-py3.14-torch2.15.0-cpu`. There is
+`api-1.6.0-comfyui0.50.0-py3.14-torch2.15.0-cu134` or `mac-1.6.0-comfyui0.50.0-py3.14-torch2.15.0-cpu`. There is
 no `latest`: RunPod caches images per host, so a moving tag goes stale. Pin an exact tag. `api-rc`, `ui-rc` and
 `mac-rc` are test builds: the latest tested build of this repository's main branch, overwritten by the next one.
 ComfyUI-BCNodes and ComfyUI-BCVideoNodes run their CI in `ui-rc`, so the next main build reaches their tests.
@@ -140,7 +140,7 @@ version.
 ```sh
 docker run -d --name comfyui -p 8188:8188 -p 8189:8189 -p 8888:8888 \
     -e UI_PASSWORD='<12 or more characters>' -e UI_FILES_PORT=8189 -v comfyui-workspace:/workspace \
-    beycanai/comfyui:mac-1.5.8-comfyui0.48.2-py3.14-torch2.15.0-cpu
+    beycanai/comfyui:mac-1.6.0-comfyui0.50.0-py3.14-torch2.15.0-cpu
 ```
 
 ComfyUI is then on `http://localhost:8188` (user `admin`), the file manager on 8189, the terminals on 8888.
@@ -225,7 +225,7 @@ there): `TEST_RESULTS_DIR` (`/cache/test-results`) is where a pack writes its te
 ## Building on these images
 
 ```dockerfile
-FROM beycanai/comfyui:api-1.5.8-comfyui0.48.2-py3.14-torch2.15.0-cu134
+FROM beycanai/comfyui:api-1.6.0-comfyui0.50.0-py3.14-torch2.15.0-cu134
 
 # Node packs from the Comfy Registry. ID==VERSION pins a pack; a bare ID takes the latest release.
 # A pack goes to /opt/ComfyUI/custom_nodes/<ID in lower case>, the name --whitelist-custom-nodes takes.

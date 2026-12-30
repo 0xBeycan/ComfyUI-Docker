@@ -13,7 +13,7 @@ variable "IMAGE" {
 # The images' own semver: major = the extension contract changes (paths, hook dir, env names),
 # minor = ComfyUI / torch / Python bump or a new feature, patch = fixes.
 variable "VERSION" {
-  default = "1.5.8"
+  default = "1.6.0"
 }
 
 # The commit an image is built from, for its revision label (CI sets it; a release checks it).
@@ -73,7 +73,7 @@ variable "CURAND_VERSION" {
 }
 
 variable "COMFYUI_VERSION" {
-  default = "v0.48.2"
+  default = "v0.50.0"
 }
 
 # UI image, third party, pinned and bumped on purpose.
