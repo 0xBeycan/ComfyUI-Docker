@@ -1,5 +1,6 @@
 #!/bin/bash
-# Every image tag README.md and dev/ name is a tag of this VERSION (docker-bake.hcl), and templates/*.md (the
+# Every image tag README.md and dev/ name is a tag of this VERSION (docker-bake.hcl), README.md's ComfyUI badge names
+# this COMFYUI_VERSION, and templates/*.md (the
 # public templates' README) write no ComfyUI, Python, torch or CUDA version out, only its placeholder, so a
 # release never goes out with docs that name another version. CI runs it in the docs job and in the release
 # job before any tag is added. Usage, from the repo root: .github/doc-tags.sh
@@ -31,6 +32,17 @@ done <<<"$matches"
 
 if ((status == 0)); then
     echo "$count tags in README.md and dev/: all of this version ($want)"
+fi
+
+# README.md's ComfyUI badge (and the release it links to) names the ComfyUI the images are built from.
+comfyui=$(docker buildx bake --print release | jq -r '[.target[].args.COMFYUI_VERSION] | unique
+    | if length == 1 then .[0] else error("expected one COMFYUI_VERSION, got \(.)") end')
+badge=$(grep -oE 'img\.shields\.io/badge/ComfyUI-v[0-9.]+-[a-z]+\)\]\(https://github\.com/comfyanonymous/ComfyUI/releases/tag/v[0-9.]+\)' README.md) || true
+if [[ $badge != "img.shields.io/badge/ComfyUI-$comfyui-"*"/releases/tag/$comfyui)" ]]; then
+    echo "FAIL: README.md's ComfyUI badge is not $comfyui (found: ${badge:-none})"
+    status=1
+else
+    echo "README.md's ComfyUI badge: $comfyui"
 fi
 
 # templates/*.md name the ComfyUI, Python, torch and CUDA versions only through the placeholders

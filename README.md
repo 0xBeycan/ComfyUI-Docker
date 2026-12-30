@@ -4,6 +4,7 @@
 [![Build](https://github.com/0xBeycan/ComfyUI-Docker/actions/workflows/build.yml/badge.svg)](https://github.com/0xBeycan/ComfyUI-Docker/actions/workflows/build.yml)
 [![Docker Hub](https://img.shields.io/docker/pulls/beycanai/comfyui?logo=docker&logoColor=white&label=Docker%20Hub%20pulls)](https://hub.docker.com/r/beycanai/comfyui)
 [![License](https://img.shields.io/github/license/0xBeycan/ComfyUI-Docker)](https://github.com/0xBeycan/ComfyUI-Docker/blob/main/LICENSE)
+[![ComfyUI](https://img.shields.io/badge/ComfyUI-v0.48.2-green)](https://github.com/comfyanonymous/ComfyUI/releases/tag/v0.48.2)
 
 [![Discord](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fdiscord.com%2Fapi%2Finvites%2F9NN4MPxacZ%3Fwith_counts%3Dtrue&query=%24.approximate_member_count&logo=discord&logoColor=white&label=Discord&suffix=%20members&color=5865F2)](https://discord.com/invite/9NN4MPxacZ)
 [![Civitai](https://img.shields.io/badge/Civitai-beycanai-1971C2)](https://civitai.com/user/beycanai)
